@@ -51,6 +51,7 @@ flowchart LR
 ```text
 IS254.R11/
 ├── .gitignore                        # Cấu hình bỏ qua dữ liệu thô >100MB, cache, venv
+├── .env.example                      # Biến môi trường mẫu (DSS_API_URL cho Dashboard)
 ├── Dockerfile                        # Đóng gói container dịch vụ DSS
 ├── docker-compose.yml                # Khởi chạy đồng thời FastAPI (8000) & Streamlit (8501)
 ├── README.md                         # Tài liệu tổng quan & hướng dẫn vận hành hệ thống
@@ -71,11 +72,14 @@ IS254.R11/
 │       ├── clean_data.csv            # 173.861 dòng x 28 cột (~22.5 MB)
 │       ├── weekly_clicks.csv         # Click LMS theo tuần 1..20 của từng lượt đăng ký (~3.2 MB)
 │       ├── benchmark_folds.csv       # Chi tiết kết quả từng fold trên 6 mốc tuần
-│       └── benchmark_summary.csv     # Trung bình ± độ lệch chuẩn 5-Fold
+│       ├── benchmark_summary.csv     # Trung bình ± độ lệch chuẩn 5-Fold
+│       ├── hybrid_weights_by_fold.json # Trọng số Hybrid chọn trên Validation của từng fold
+│       └── temporal_holdout.csv      # Kết quả học 2013 → đánh giá 2014
 │
 ├── models/                           # Trọng số mô hình đã huấn luyện sẵn sàng suy luận
 │   ├── dbn_5tier.joblib              # Mạng 5-Tier DBN đã học cấu trúc & CPT
 │   ├── lstm_masked.pt                # Trọng số Masked Many-to-Many LSTM & bộ chuẩn hóa
+│   ├── hybrid_weights.json           # Trọng số kết hợp DBN + LSTM theo từng tuần
 │   ├── baseline_rf_by_week.joblib    # Mô hình đối chứng Random Forest
 │   └── sample_dbn_explanation.json   # Mẫu giải thích nhân quả DBN trên sinh viên thực tế
 │
@@ -88,6 +92,7 @@ IS254.R11/
 │   │   ├── baseline.py               # Logistic Regression & Random Forest
 │   │   ├── dbn_model.py              # 5-Tier DBN + Giải thích nhân quả Explainable AI
 │   │   ├── lstm_model.py             # Masked Causal Many-to-Many LSTM
+│   │   ├── metrics.py                # Chọn ngưỡng F1, ECE & bộ chỉ số đánh giá
 │   │   └── benchmark.py              # Kiểm định chéo 5-Fold StratifiedGroupKFold
 │   ├── api/
 │   │   ├── schemas.py                # Pydantic validation schemas
