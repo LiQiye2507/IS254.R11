@@ -50,64 +50,48 @@ flowchart LR
 
 ```text
 IS254.R11/
-├── .gitignore                        # Cấu hình bỏ qua dữ liệu thô >100MB, cache, venv
-├── .env.example                      # Biến môi trường mẫu (DSS_API_URL cho Dashboard)
-├── Dockerfile                        # Đóng gói container dịch vụ DSS
-├── docker-compose.yml                # Khởi chạy đồng thời FastAPI (8000) & Streamlit (8501)
-├── README.md                         # Tài liệu tổng quan & hướng dẫn vận hành hệ thống
-├── requirements.txt                  # Danh sách thư viện Python
+├── 1.Data_collection/                # Giai đoạn 1: Thu thập dữ liệu
+│   ├── scripts/download_oulad.py     # Tải & giải nén OULAD từ Figshare
+│   └── data/raw/                     # 7 file CSV gốc (repo chỉ giữ assessments, studentInfo, studentRegistration)
 │
-├── docs/                             # Tài liệu đề cương & báo cáo thực nghiệm
-│   ├── DSS_plan.docx                 # Bản kế hoạch đồ án gốc (Word)
-│   ├── DSS_plan.txt                  # Nội dung kế hoạch dạng văn bản
-│   ├── experimental_results.md       # Bảng 4 chính thức (5-Fold CV) & so sánh cặp theo fold
-│   ├── hypothesis_analysis.md        # Phân tích kiểm chứng giả thuyết H1, H2, H3 & RQ3
-│   ├── temporal_holdout.md           # Kiểm tra tổng quát theo thời gian (học 2013 → đánh giá 2014)
-│   └── README.md                     # Tóm tắt tài liệu dự án
-│
-├── data/                             # Quản lý dữ liệu dự án
-│   ├── README.md                     # Từ điển dữ liệu 28 thuộc tính & hướng dẫn ETL
-│   ├── raw/                          # Dữ liệu OULAD gốc (tải tự động qua script)
-│   └── processed/                    # Dữ liệu sạch & kết quả thực nghiệm
-│       ├── clean_data.csv            # 173.861 dòng x 28 cột (~22.5 MB)
-│       ├── weekly_clicks.csv         # Click LMS theo tuần 1..20 của từng lượt đăng ký (~3.2 MB)
-│       ├── benchmark_folds.csv       # Chi tiết kết quả từng fold trên 6 mốc tuần
-│       ├── benchmark_summary.csv     # Trung bình ± độ lệch chuẩn 5-Fold
-│       ├── hybrid_weights_by_fold.json # Trọng số Hybrid chọn trên Validation của từng fold
-│       └── temporal_holdout.csv      # Kết quả học 2013 → đánh giá 2014
-│
-├── models/                           # Trọng số mô hình đã huấn luyện sẵn sàng suy luận
-│   ├── dbn_5tier.joblib              # Mạng 5-Tier DBN đã học cấu trúc & CPT
-│   ├── lstm_masked.pt                # Trọng số Masked Many-to-Many LSTM & bộ chuẩn hóa
-│   ├── hybrid_weights.json           # Trọng số kết hợp DBN + LSTM theo từng tuần
-│   ├── baseline_rf_by_week.joblib    # Mô hình đối chứng Random Forest
-│   └── sample_dbn_explanation.json   # Mẫu giải thích nhân quả DBN trên sinh viên thực tế
-│
-├── src/                              # Mã nguồn chính của hệ thống DSS
+├── 2.Data_processing/                # Giai đoạn 2: Tiền xử lý & tạo đặc trưng theo tuần
+│   ├── scripts/
+│   │   ├── etl_pipeline.py           # Làm sạch, ghép bảng → clean_data.csv + weekly_clicks.csv
+│   │   └── temporal_builder.py       # Cắt lát tuần T, bắt bài bỏ nộp quá hạn, tạo bảng DBN & tensor LSTM
 │   ├── data/
-│   │   ├── download_oulad.py         # Tải tự động OULAD từ Figshare
-│   │   ├── etl_pipeline.py           # Làm sạch & tạo đặc trưng chống rò rỉ dữ liệu
-│   │   └── temporal_builder.py       # Cắt lát tuần T, bắt bài bỏ nộp quá hạn & tạo chuỗi 3D
-│   ├── models/
+│   │   ├── clean_data.csv            # 173.861 dòng x 28 cột (~22.5 MB)
+│   │   └── weekly_clicks.csv         # Click LMS theo tuần 1..20 của từng lượt đăng ký (~3.2 MB)
+│   └── README.md                     # Từ điển dữ liệu 28 thuộc tính & hướng dẫn ETL
+│
+├── 3.EDA/                            # Giai đoạn 3: Phân tích khám phá dữ liệu
+│   └── notebooks/01_exploratory_data_analysis.ipynb   # Chất lượng dữ liệu, phân bố, tương quan, ngưỡng rời rạc hóa DBN
+│
+├── 4.Model_training/                 # Giai đoạn 4: Huấn luyện & đánh giá mô hình
+│   ├── scripts/
 │   │   ├── baseline.py               # Logistic Regression & Random Forest
 │   │   ├── dbn_model.py              # 5-Tier DBN + Giải thích nhân quả Explainable AI
 │   │   ├── lstm_model.py             # Masked Causal Many-to-Many LSTM
 │   │   ├── metrics.py                # Chọn ngưỡng F1, ECE & bộ chỉ số đánh giá
-│   │   └── benchmark.py              # Kiểm định chéo 5-Fold StratifiedGroupKFold
+│   │   └── benchmark.py              # Kiểm định chéo 5-Fold StratifiedGroupKFold & kiểm tra 2013 → 2014
+│   ├── models/                       # Mô hình đã huấn luyện (DBN, LSTM, RF, trọng số Hybrid, mẫu giải thích DBN)
+│   ├── results/                      # benchmark_folds.csv, benchmark_summary.csv, hybrid_weights_by_fold.json, temporal_holdout.csv
+│   ├── reports/                      # experimental_results.md, hypothesis_analysis.md, temporal_holdout.md
+│   └── notebooks/02_model_evaluation.ipynb            # Biểu đồ so sánh mô hình, kiểm chứng H1–H3
+│
+├── 5.DSS_system/                     # Giai đoạn 5: Hệ thống DSS
 │   ├── api/
 │   │   ├── schemas.py                # Pydantic validation schemas
 │   │   ├── service.py                # DSSInferenceEngine (Hybrid LSTM + DBN + Khuyến nghị)
 │   │   └── main.py                   # REST API endpoints (/health, /cohort/overview, /predict/*)
-│   └── dashboard/
-│       └── app.py                    # Giao diện Streamlit Dashboard 4 phân hệ cho Cố vấn
+│   └── dashboard/app.py              # Giao diện Streamlit Dashboard 4 phân hệ cho Cố vấn
 │
-├── tests/
-│   └── test_leakage.py               # Kiểm thử chống rò rỉ thông tin tương lai (pytest)
-│
-└── notebooks/                        # Jupyter Notebooks trực quan hóa
-    ├── 01_exploratory_data_analysis.ipynb
-    ├── 02_model_evaluation.ipynb
-    └── README.md
+├── docs/                             # Kế hoạch đồ án (DSS_plan.docx, DSS_plan.txt)
+├── tests/test_leakage.py             # Kiểm thử chống rò rỉ thông tin tương lai (pytest)
+├── Dockerfile                        # Đóng gói container dịch vụ DSS
+├── docker-compose.yml                # Khởi chạy đồng thời FastAPI (8000) & Streamlit (8501)
+├── requirements.txt                  # Danh sách thư viện Python
+├── .env.example                      # Biến môi trường mẫu (DSS_API_URL cho Dashboard)
+└── README.md
 ```
 
 ---
@@ -121,13 +105,13 @@ cd IS254.R11
 pip install -r requirements.txt
 ```
 
-### 2. Tải dữ liệu gốc, chạy ETL & Huấn luyện lại (Tùy chọn — repo đã có sẵn `clean_data.csv` & `models/`)
+### 2. Tải dữ liệu gốc, chạy ETL & Huấn luyện lại (Tùy chọn — repo đã có sẵn `clean_data.csv` & `4.Model_training/models/`)
 ```bash
-python src/data/download_oulad.py
-python src/data/etl_pipeline.py              # clean_data.csv + weekly_clicks.csv
-python src/models/benchmark.py               # Kiểm định chéo 5-fold, lưu mô hình vào models/
-python src/models/benchmark.py --temporal    # Học trên 2013, đánh giá trên 2014
-python -m pytest tests -q                    # Kiểm thử chống rò rỉ dữ liệu
+python 1.Data_collection/scripts/download_oulad.py
+python 2.Data_processing/scripts/etl_pipeline.py       # clean_data.csv + weekly_clicks.csv
+python 4.Model_training/scripts/benchmark.py            # Kiểm định chéo 5-fold, lưu mô hình vào 4.Model_training/models/
+python 4.Model_training/scripts/benchmark.py --temporal # Học trên 2013, đánh giá trên 2014
+python -m pytest tests -q                               # Kiểm thử chống rò rỉ dữ liệu
 ```
 
 ### 3. Khởi chạy Dịch vụ FastAPI & Giao diện Dashboard Streamlit
@@ -135,12 +119,12 @@ python -m pytest tests -q                    # Kiểm thử chống rò rỉ d�
 **Cách A — Chạy trực tiếp trên máy cục bộ:**
 ```bash
 # Cửa sổ Terminal 1: Khởi động Backend FastAPI (http://127.0.0.1:8000/docs)
-uvicorn src.api.main:app --host 127.0.0.1 --port 8000
+uvicorn main:app --app-dir 5.DSS_system/api --host 127.0.0.1 --port 8000
 
 # Cửa sổ Terminal 2: Khởi động Giao diện Dashboard DSS (http://localhost:8501)
-streamlit run src/dashboard/app.py
+streamlit run 5.DSS_system/dashboard/app.py
 ```
-*(Lưu ý: Ngay cả khi bạn chỉ chạy một lệnh `streamlit run src/dashboard/app.py` mà không bật cửa sổ FastAPI, Dashboard sẽ tự động chuyển sang chế độ `Direct Engine` nạp trực tiếp mô hình mà không bị lỗi kết nối).*
+*(Lưu ý: Ngay cả khi bạn chỉ chạy một lệnh `streamlit run 5.DSS_system/dashboard/app.py` mà không bật cửa sổ FastAPI, Dashboard sẽ tự động chuyển sang chế độ `Direct Engine` nạp trực tiếp mô hình mà không bị lỗi kết nối).*
 
 **Cách B — Khởi chạy trọn gói bằng Docker Compose:**
 ```bash
@@ -185,21 +169,21 @@ Số in đậm là giá trị tốt nhất trong từng mốc tuần (cao nhất
 - **H2** được ủng hộ: từ T ≥ 4, LSTM có AUC-ROC và F1 cao hơn DBN ở mọi fold. Tuy vậy, LSTM chỉ nhỉnh hơn Random Forest rất ít (AUC-ROC dưới 0.004, F1 gần như bằng nhau).
 - **RQ3 (Hybrid):** trọng số DBN được chọn chỉ 0–0.3, nên Hybrid gần như trùng LSTM (AUC-ROC cao hơn tối đa 0.001). Giá trị chính của DBN trong hệ thống là phần giải thích, không phải độ chính xác.
 - **Hiệu chỉnh xác suất:** LSTM và Hybrid có ECE dưới 0.023 ở mọi mốc tuần; DBN lệch nhiều nhất ở đầu kỳ (ECE 0.05–0.06 tại T = 2–4).
-- **Tổng quát theo thời gian:** học trên 2013, kiểm tra trên 2014, AUC-ROC giảm nhẹ (lớn nhất khoảng 0.03 tại T = 4) so với 5-fold. Chi tiết: [docs/temporal_holdout.md](docs/temporal_holdout.md).
+- **Tổng quát theo thời gian:** học trên 2013, kiểm tra trên 2014, AUC-ROC giảm nhẹ (lớn nhất khoảng 0.03 tại T = 4) so với 5-fold. Chi tiết: [4.Model_training/reports/temporal_holdout.md](4.Model_training/reports/temporal_holdout.md).
 - Bổ sung đặc trưng click LMS cải thiện AUC-ROC của mọi mô hình ở mọi mốc tuần, rõ nhất ở T = 2 (+0.075 đến +0.087).
 - **H3** được ủng hộ: DBN cung cấp giải thích ΔP cho từng yếu tố, kể cả mức truy cập LMS.
 
-*Bảng đầy đủ 6 mốc tuần và so sánh cặp theo fold: [docs/experimental_results.md](docs/experimental_results.md). Phân tích chi tiết và nguyên nhân: [docs/hypothesis_analysis.md](docs/hypothesis_analysis.md).*
+*Bảng đầy đủ 6 mốc tuần và so sánh cặp theo fold: [4.Model_training/reports/experimental_results.md](4.Model_training/reports/experimental_results.md). Phân tích chi tiết và nguyên nhân: [4.Model_training/reports/hypothesis_analysis.md](4.Model_training/reports/hypothesis_analysis.md).*
 
 ---
 
 ## 🗓️ Tiến độ Hoàn thành Đồ án (Roadmap)
 
 - [x] **Giai đoạn 1:** Khảo sát dữ liệu OULAD & xây dựng kế hoạch đồ án (`docs/DSS_plan.docx`).
-- [x] **Giai đoạn 2:** Hoàn thiện ETL Pipeline (`src/data/etl_pipeline.py`) & Phân tích khám phá dữ liệu (`notebooks/01_exploratory_data_analysis.ipynb`).
-- [x] **Giai đoạn 3:** Huấn luyện & kiểm định chéo 5-Fold cho Baseline, **5-Tier DBN (`pgmpy`)** và **Masked LSTM (`PyTorch`)** trên 6 mốc tuần (`src/models/`).
-- [x] **Giai đoạn 4:** Xây dựng dịch vụ suy luận REST API với **FastAPI** (`src/api/`).
-- [x] **Giai đoạn 5:** Phát triển giao diện **Streamlit Dashboard** cảnh báo sớm, giải thích nhân quả & khuyến nghị sư phạm (`src/dashboard/app.py`).
+- [x] **Giai đoạn 2:** Hoàn thiện ETL Pipeline (`2.Data_processing/`) & Phân tích khám phá dữ liệu (`3.EDA/`).
+- [x] **Giai đoạn 3:** Huấn luyện & kiểm định chéo 5-Fold cho Baseline, **5-Tier DBN (`pgmpy`)** và **Masked LSTM (`PyTorch`)** trên 6 mốc tuần (`4.Model_training/`).
+- [x] **Giai đoạn 4:** Xây dựng dịch vụ suy luận REST API với **FastAPI** (`5.DSS_system/api/`).
+- [x] **Giai đoạn 5:** Phát triển giao diện **Streamlit Dashboard** cảnh báo sớm, giải thích nhân quả & khuyến nghị sư phạm (`5.DSS_system/dashboard/`).
 - [x] **Giai đoạn 6:** Đóng gói **Docker & Docker Compose** (`Dockerfile`, `docker-compose.yml`).
 
 ---
