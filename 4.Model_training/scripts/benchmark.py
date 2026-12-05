@@ -207,6 +207,7 @@ def run_benchmark(n_splits: int = 5, max_folds_to_run: int | None = None, save_a
         # Lưu model artifacts từ Fold 1 và trích xuất ví dụ giải thích nhân quả DBN (H3)
         if fold_idx == 1 and save_artifacts:
             joblib.dump(dbn_clf, os.path.join(models_dir, 'dbn_5tier.joblib'), compress=3)
+            assert lstm_trainer.model is not None  # fit() đã gán mô hình
             torch.save(
                 {
                     'model_state_dict': lstm_trainer.model.state_dict(),

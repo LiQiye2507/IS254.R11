@@ -1,0 +1,7 @@
+# Các thư mục code được import qua sys.path lúc chạy (tên thư mục giai đoạn không phải package Python)
+search-path = [
+    ".",
+    "2.Data_processing/scripts",
+    "4.Model_training/scripts",
+    "5.DSS_system/api",
+]
