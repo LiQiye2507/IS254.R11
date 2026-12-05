@@ -15,10 +15,11 @@ import pytest
 import torch
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-sys.path.insert(0, PROJECT_ROOT)
+for _d in ('2.Data_processing/scripts', '4.Model_training/scripts', '5.DSS_system/api'):
+    sys.path.insert(0, os.path.join(PROJECT_ROOT, _d))
 
-from src.api.service import dbn_effective_week
-from src.data.temporal_builder import (
+from service import dbn_effective_week
+from temporal_builder import (
     CLICK_COLS,
     DAY_COLS,
     DBN_SLICES,
@@ -27,7 +28,7 @@ from src.data.temporal_builder import (
     compute_snapshot_features_at_week,
     load_base_enrollments_and_schedule,
 )
-from src.models.lstm_model import EarlyWarningLSTMNet
+from lstm_model import EarlyWarningLSTMNet
 
 WEEK_T = 8
 

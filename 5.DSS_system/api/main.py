@@ -16,17 +16,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from src.api.schemas import (
+from schemas import (
     DBNPredictResponse,
     HybridDSSResponse,
     LSTMPredictResponse,
     StudentPredictRequest,
 )
-from src.api.service import DSSInferenceEngine
+from service import DSSInferenceEngine
 
 
 @asynccontextmanager
@@ -145,4 +143,4 @@ def predict_hybrid_endpoint(req: StudentPredictRequest):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("src.api.main:app", host="0.0.0.0", port=8000, reload=False)
+    uvicorn.run(app, host="0.0.0.0", port=8000, reload=False)

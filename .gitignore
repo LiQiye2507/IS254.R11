@@ -53,17 +53,15 @@ venv.bak/
 
 # Large datasets - Raw OULAD data
 # (BẮT BUỘC bỏ qua vì studentVle.csv nặng 432 MB, vượt giới hạn 100 MB của GitHub)
-data/raw/*
-!data/raw/.gitkeep
+1.Data_collection/data/raw/*
 # Lịch bài kiểm tra, ngày hủy môn & danh sách đăng ký (nhỏ) cần cho suy luận, giữ lại trong repo
-!data/raw/assessments.csv
-!data/raw/studentRegistration.csv
-!data/raw/studentInfo.csv
+!1.Data_collection/data/raw/assessments.csv
+!1.Data_collection/data/raw/studentRegistration.csv
+!1.Data_collection/data/raw/studentInfo.csv
 
 # Dữ liệu sạch sau ETL (clean_data.csv ~22.5 MB, nằm trong ngưỡng cho phép < 100 MB của GitHub).
 # Nếu muốn đẩy repo siêu nhẹ không kèm dữ liệu, bạn có thể bỏ chú thích dòng bên dưới:
-# data/processed/*.csv
-!data/processed/.gitkeep
+# 2.Data_processing/data/*.csv
 
 # Windows / OS generated files
 Thumbs.db

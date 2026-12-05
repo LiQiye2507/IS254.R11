@@ -21,10 +21,9 @@ import requests
 import streamlit as st
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
+sys.path.insert(0, os.path.join(PROJECT_ROOT, '5.DSS_system', 'api'))
 
-from src.api.service import DSSInferenceEngine
+from service import DSSInferenceEngine
 
 st.set_page_config(
     page_title="DSS Cảnh Báo Sớm Học Tập (IS254.R11)",
@@ -475,7 +474,7 @@ with tab3:
 # ==============================================================================
 with tab4:
     st.subheader("📈 Kết quả Thực nghiệm Kiểm định chéo 5-Fold (StratifiedGroupKFold theo Sinh viên)")
-    sum_csv_path = os.path.join(PROJECT_ROOT, "data", "processed", "benchmark_summary.csv")
+    sum_csv_path = os.path.join(PROJECT_ROOT, "4.Model_training", "results", "benchmark_summary.csv")
     if os.path.exists(sum_csv_path):
         bm_df = pd.read_csv(sum_csv_path)
         b_col1, b_col2 = st.columns(2)

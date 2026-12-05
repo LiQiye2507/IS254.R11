@@ -4,7 +4,7 @@ Temporal Snapshot & Sequence Builder cho Hệ DSS Cảnh báo sớm Nguy cơ H�
 Thiết kế theo phương án thống nhất (Cách 2 nâng cấp - Khớp 100% Đề cương DSS_plan.docx):
 - Quy chiếu toàn bộ 7 môn học về trục Tuần lịch học: T in {1..20}, đánh giá tại T in {2, 4, 8, 12, 16, 20}.
 - Dùng toàn bộ lượt đăng ký trong `studentInfo.csv` (trừ SV hủy môn trước ngày bắt đầu), kể cả SV chưa nộp bài nào.
-- Kết hợp lịch hạn nộp từ `data/raw/assessments.csv` để bắt chính xác "dữ liệu ngầm":
+- Kết hợp lịch hạn nộp từ `1.Data_collection/data/raw/assessments.csv` để bắt chính xác "dữ liệu ngầm":
     + Bài đã nộp tính đến tuần T (`submission_week <= T`) -> is_submitted = 1.
     + Bài đã qua hạn tại tuần T (`deadline_week <= T`) nhưng SV chưa nộp -> is_missed = 1 (cảnh báo bỏ bài).
     + Bài chưa tới hạn (`deadline_week > T`) -> Mask hoàn toàn (Zero Data Leakage).
@@ -19,11 +19,13 @@ import numpy as np
 import pandas as pd
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-DEFAULT_CLEAN_PATH = os.path.join(PROJECT_ROOT, 'data', 'processed', 'clean_data.csv')
-DEFAULT_ASSESS_PATH = os.path.join(PROJECT_ROOT, 'data', 'raw', 'assessments.csv')
-DEFAULT_REG_PATH = os.path.join(PROJECT_ROOT, 'data', 'raw', 'studentRegistration.csv')
-DEFAULT_INFO_PATH = os.path.join(PROJECT_ROOT, 'data', 'raw', 'studentInfo.csv')
-DEFAULT_CLICKS_PATH = os.path.join(PROJECT_ROOT, 'data', 'processed', 'weekly_clicks.csv')
+RAW_DIR = os.path.join(PROJECT_ROOT, '1.Data_collection', 'data', 'raw')
+PROCESSED_DIR = os.path.join(PROJECT_ROOT, '2.Data_processing', 'data')
+DEFAULT_CLEAN_PATH = os.path.join(PROCESSED_DIR, 'clean_data.csv')
+DEFAULT_ASSESS_PATH = os.path.join(RAW_DIR, 'assessments.csv')
+DEFAULT_REG_PATH = os.path.join(RAW_DIR, 'studentRegistration.csv')
+DEFAULT_INFO_PATH = os.path.join(RAW_DIR, 'studentInfo.csv')
+DEFAULT_CLICKS_PATH = os.path.join(PROCESSED_DIR, 'weekly_clicks.csv')
 
 EVAL_WEEKS = [2, 4, 8, 12, 16, 20]
 MAX_WEEK = 20
@@ -107,7 +109,7 @@ def load_base_enrollments_and_schedule(
             pd.read_csv(clicks_path), on=['code_module', 'code_presentation', 'id_student'], how='left'
         )
     else:
-        print(f"⚠️ Không tìm thấy {clicks_path}: đặc trưng click LMS = 0. Chạy `python src/data/etl_pipeline.py` để tạo.")
+        print(f"⚠️ Không tìm thấy {clicks_path}: đặc trưng click LMS = 0. Chạy `python 2.Data_processing/scripts/etl_pipeline.py` để tạo.")
     enrollments[CLICK_COLS + DAY_COLS] = (
         enrollments.reindex(columns=CLICK_COLS + DAY_COLS).fillna(0.0).astype(np.float32)
     )

@@ -17,8 +17,8 @@ if hasattr(sys.stdout, 'reconfigure'):
 
 # Xác định đường dẫn gốc của dự án (project root)
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-DEFAULT_RAW_DIR = os.path.join(PROJECT_ROOT, 'data', 'raw')
-DEFAULT_OUTPUT_DIR = os.path.join(PROJECT_ROOT, 'data', 'processed')
+DEFAULT_RAW_DIR = os.path.join(PROJECT_ROOT, '1.Data_collection', 'data', 'raw')
+DEFAULT_OUTPUT_DIR = os.path.join(PROJECT_ROOT, '2.Data_processing', 'data')
 
 
 def run_etl(raw_dir=None, output_dir=None):

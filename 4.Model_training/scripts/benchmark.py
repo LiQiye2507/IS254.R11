@@ -11,9 +11,9 @@ Quy trình Huấn luyện & Đánh giá Thực nghiệm 5-Fold Cross-Validation 
     5. Hybrid        : a * P(DBN) + (1 - a) * P(LSTM), trọng số a chọn trên Validation theo từng tuần
 - Mỗi fold tách 15% sinh viên của tập Train làm Validation chung: mọi mô hình học trên 85% còn lại và
   chọn ngưỡng phân loại (tối đa F1) theo cùng một cách trên Validation.
-- Lưu trữ mô hình tốt nhất vào `models/` phục vụ FastAPI Backend & Streamlit Dashboard.
-- Xuất kết quả chi tiết ra `data/processed/benchmark_folds.csv`, `data/processed/benchmark_summary.csv`
-  và báo cáo đối chiếu giả thuyết H1, H2, H3 tại `docs/experimental_results.md`.
+- Lưu trữ mô hình tốt nhất vào `4.Model_training/models/` phục vụ FastAPI Backend & Streamlit Dashboard.
+- Xuất kết quả chi tiết ra `4.Model_training/results/benchmark_folds.csv`, `4.Model_training/results/benchmark_summary.csv`
+  và báo cáo đối chiếu giả thuyết H1, H2, H3 tại `4.Model_training/reports/experimental_results.md`.
 """
 
 import argparse
@@ -31,21 +31,21 @@ from sklearn.model_selection import GroupShuffleSplit, StratifiedGroupKFold
 if hasattr(sys.stdout, 'reconfigure'):
     sys.stdout.reconfigure(encoding='utf-8')
 
-PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
+STAGE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+PROJECT_ROOT = os.path.dirname(STAGE_DIR)
+sys.path.insert(0, os.path.join(PROJECT_ROOT, '2.Data_processing', 'scripts'))
 
-from src.data.temporal_builder import (
+from temporal_builder import (
     EVAL_WEEKS,
     build_dbn_discretized_dataset,
     build_weekly_sequence_tensors,
     compute_snapshot_features_at_week,
     load_base_enrollments_and_schedule,
 )
-from src.models.baseline import fit_and_predict_baseline
-from src.models.dbn_model import FiveTierDBNClassifier
-from src.models.lstm_model import MaskedLSTMTrainer
-from src.models.metrics import compute_all_metrics, tune_f1_threshold
+from baseline import fit_and_predict_baseline
+from dbn_model import FiveTierDBNClassifier
+from lstm_model import MaskedLSTMTrainer
+from metrics import compute_all_metrics, tune_f1_threshold
 
 
 MODEL_ORDER = ['DBN', 'LSTM', 'Hybrid', 'Baseline_RF', 'Baseline_LR']
@@ -185,7 +185,7 @@ def run_benchmark(n_splits: int = 5, max_folds_to_run: int | None = None, save_a
     fold_records = []
     hybrid_weights = {}  # fold -> {week: trọng số DBN}
     saved_sample_explanation = None
-    models_dir = os.path.join(PROJECT_ROOT, 'models')
+    models_dir = os.path.join(STAGE_DIR, 'models')
     if save_artifacts:
         os.makedirs(models_dir, exist_ok=True)
 
@@ -259,11 +259,11 @@ def run_benchmark(n_splits: int = 5, max_folds_to_run: int | None = None, save_a
     df_summary = df_summary.sort_values(['week', '_ord']).drop(columns=['_ord']).reset_index(drop=True)
 
     if save_artifacts:
-        folds_csv = os.path.join(PROJECT_ROOT, 'data', 'processed', 'benchmark_folds.csv')
-        sum_csv = os.path.join(PROJECT_ROOT, 'data', 'processed', 'benchmark_summary.csv')
+        folds_csv = os.path.join(STAGE_DIR, 'results', 'benchmark_folds.csv')
+        sum_csv = os.path.join(STAGE_DIR, 'results', 'benchmark_summary.csv')
         df_folds.to_csv(folds_csv, index=False)
         df_summary.to_csv(sum_csv, index=False)
-        with open(os.path.join(PROJECT_ROOT, 'data', 'processed', 'hybrid_weights_by_fold.json'), 'w', encoding='utf-8') as f:
+        with open(os.path.join(STAGE_DIR, 'results', 'hybrid_weights_by_fold.json'), 'w', encoding='utf-8') as f:
             json.dump(hybrid_weights, f, indent=2)
         _write_markdown_report(
             df_summary, df_folds, saved_sample_explanation, n_folds_actual=df_folds['fold'].nunique(),
@@ -290,7 +290,7 @@ def run_benchmark(n_splits: int = 5, max_folds_to_run: int | None = None, save_a
 
 
 def _write_markdown_report(df_summary: pd.DataFrame, df_folds: pd.DataFrame, sample_exp: dict | None, n_folds_actual: int, enrollments: pd.DataFrame, hybrid_weights: dict):
-    report_path = os.path.join(PROJECT_ROOT, 'docs', 'experimental_results.md')
+    report_path = os.path.join(STAGE_DIR, 'reports', 'experimental_results.md')
     lines = [
         "# Kết Quả Thực Nghiệm & Đối Chiếu Giả Thuyết (IS254.R11)",
         "",
@@ -431,7 +431,7 @@ def run_temporal_holdout():
     Kiểm tra tổng quát theo thời gian (Mục 4 DSS_plan.docx): học trên các kỳ 2013, đánh giá trên các kỳ 2014.
     - Môn chỉ có ở 2014 (CCC) bị loại khỏi tập kiểm tra vì mô hình chưa từng thấy môn này.
     - Sinh viên học lại có mặt ở cả hai năm được giữ: dữ liệu kỳ trước của họ là thông tin hợp lệ khi triển khai.
-    Kết quả: data/processed/temporal_holdout.csv và docs/temporal_holdout.md (đối chiếu với 5-fold).
+    Kết quả: results/temporal_holdout.csv và reports/temporal_holdout.md (đối chiếu với 5-fold).
     """
     print("=" * 78)
     print("🕒 KIỂM TRA TỔNG QUÁT THEO THỜI GIAN: HỌC TRÊN 2013 → ĐÁNH GIÁ TRÊN 2014")
@@ -447,9 +447,9 @@ def run_temporal_holdout():
 
     records, weights, _ = train_and_evaluate(data, tr_idx, te_idx, seed=42)
     df = pd.DataFrame(records)
-    df.to_csv(os.path.join(PROJECT_ROOT, 'data', 'processed', 'temporal_holdout.csv'), index=False)
+    df.to_csv(os.path.join(STAGE_DIR, 'results', 'temporal_holdout.csv'), index=False)
 
-    cv = pd.read_csv(os.path.join(PROJECT_ROOT, 'data', 'processed', 'benchmark_summary.csv'))
+    cv = pd.read_csv(os.path.join(STAGE_DIR, 'results', 'benchmark_summary.csv'))
     cv_auc = cv.set_index(['week', 'model'])['auc_roc_mean']
     vn = lambda n: f"{n:,}".replace(',', '.')  # định dạng số kiểu Việt Nam: 12.555
     lines = [
@@ -474,7 +474,7 @@ def run_temporal_holdout():
         )
     lines += ["", "Trọng số DBN trong Hybrid chọn trên Validation: "
               + ", ".join(f"T = {w}: {a:.1f}" for w, a in weights.items()) + "."]
-    with open(os.path.join(PROJECT_ROOT, 'docs', 'temporal_holdout.md'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(STAGE_DIR, 'reports', 'temporal_holdout.md'), 'w', encoding='utf-8') as f:
         f.write("\n".join(lines) + "\n")
     print(df[['week', 'model', 'auc_roc', 'f1', 'recall', 'brier', 'ece']].round(4).to_string(index=False))
     return df

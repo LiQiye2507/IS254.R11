@@ -1,5 +1,5 @@
 """
-DSS Inference & Analytics Engine (`src/api/service.py`)
+DSS Inference & Analytics Engine (`5.DSS_system/api/service.py`)
 -------------------------------------------------------
 Quản lý nạp mô hình đã huấn luyện (`DBN 5-Tier`, `Masked LSTM`, `Baseline RF`),
 truy vấn dự báo cá nhân, phân tích tổng quan khóa học (Cohort Overview),
@@ -15,10 +15,10 @@ import pandas as pd
 import torch
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-if PROJECT_ROOT not in sys.path:
-    sys.path.insert(0, PROJECT_ROOT)
+sys.path.insert(0, os.path.join(PROJECT_ROOT, '2.Data_processing', 'scripts'))
+sys.path.insert(0, os.path.join(PROJECT_ROOT, '4.Model_training', 'scripts'))
 
-from src.data.temporal_builder import (
+from temporal_builder import (
     MAX_WEEK,
     STATIC_CAT_COLS,
     STATIC_NUM_COLS,
@@ -27,7 +27,7 @@ from src.data.temporal_builder import (
     compute_snapshot_features_at_week,
     load_base_enrollments_and_schedule,
 )
-from src.models.lstm_model import EarlyWarningLSTMNet
+from lstm_model import EarlyWarningLSTMNet
 
 FACTOR_LABELS = {
     'gender': 'Giới tính',
@@ -83,15 +83,15 @@ class DSSInferenceEngine:
         return cls._instance
 
     def __init__(self):
-        models_dir = os.path.join(PROJECT_ROOT, 'models')
+        models_dir = os.path.join(PROJECT_ROOT, '4.Model_training', 'models')
         dbn_path = os.path.join(models_dir, 'dbn_5tier.joblib')
         lstm_path = os.path.join(models_dir, 'lstm_masked.pt')
         hybrid_path = os.path.join(models_dir, 'hybrid_weights.json')
 
         if not all(os.path.exists(p) for p in (dbn_path, lstm_path, hybrid_path)):
             raise FileNotFoundError(
-                "Chưa tìm thấy trọng số mô hình trong thư mục `models/`. "
-                "Vui lòng chạy `python src/models/benchmark.py` trước."
+                "Chưa tìm thấy trọng số mô hình trong thư mục `4.Model_training/models/`. "
+                "Vui lòng chạy `python 4.Model_training/scripts/benchmark.py` trước."
             )
 
         # 1. Nạp dữ liệu cơ sở và tạo sẵn bảng DBN + Tensor chuỗi tuần 1..20
@@ -142,7 +142,7 @@ class DSSInferenceEngine:
                     torch.from_numpy(X_stat[s:e]),
                 ).numpy()
                 probs_chunks.append(1.0 / (1.0 + np.exp(-(logits - log_pw))))
-        self.lstm_probs_matrix = np.vstack(probs_chunks)  # (25814, 20)
+        self.lstm_probs_matrix = np.vstack(probs_chunks)  # (N, 20)
 
         # Bộ nhớ đệm kết quả suy luận toàn khóa của DBN và bảng snapshot theo tuần
         self._dbn_week_cache = {}

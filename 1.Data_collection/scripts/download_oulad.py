@@ -1,6 +1,6 @@
 """
 Script tải và giải nén bộ dữ liệu OULAD (Open University Learning Analytics Dataset) từ Figshare.
-Dữ liệu sẽ được lưu vào thư mục: data/raw/
+Dữ liệu sẽ được lưu vào thư mục: 1.Data_collection/data/raw/
 """
 
 import os
@@ -14,7 +14,7 @@ if hasattr(sys.stdout, 'reconfigure'):
 
 # Xác định đường dẫn gốc của dự án (project root)
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-RAW_DIR = os.path.join(PROJECT_ROOT, 'data', 'raw')
+RAW_DIR = os.path.join(PROJECT_ROOT, '1.Data_collection', 'data', 'raw')
 URL = 'https://ndownloader.figshare.com/files/8606371'
 ZIP_PATH = os.path.join(RAW_DIR, 'oulad.zip')
 

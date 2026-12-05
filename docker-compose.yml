@@ -2,7 +2,7 @@ services:
   dss-api:
     build: .
     container_name: is254_dss_api
-    command: uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+    command: uvicorn main:app --app-dir 5.DSS_system/api --host 0.0.0.0 --port 8000
     ports:
       - "8000:8000"
     healthcheck:
@@ -14,7 +14,7 @@ services:
   dss-dashboard:
     build: .
     container_name: is254_dss_dashboard
-    command: streamlit run src/dashboard/app.py --server.port 8501 --server.address 0.0.0.0
+    command: streamlit run 5.DSS_system/dashboard/app.py --server.port 8501 --server.address 0.0.0.0
     environment:
       - DSS_API_URL=http://dss-api:8000
     ports:
