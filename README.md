@@ -85,7 +85,7 @@ IS254.R11/
 │   │   └── main.py                   # REST API endpoints (/health, /cohort/overview, /predict/*)
 │   └── dashboard/app.py              # Giao diện Streamlit Dashboard 4 phân hệ cho Cố vấn
 │
-├── docs/                             # Kế hoạch đồ án (DSS_plan.docx, DSS_plan.txt)
+├── docs/                             # Kế hoạch đồ án (DSS_plan.docx)
 ├── tests/test_leakage.py             # Kiểm thử chống rò rỉ thông tin tương lai (pytest)
 ├── Dockerfile                        # Đóng gói container dịch vụ DSS
 ├── docker-compose.yml                # Khởi chạy đồng thời FastAPI (8000) & Streamlit (8501)
