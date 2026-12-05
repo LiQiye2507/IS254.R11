@@ -73,7 +73,7 @@ IS254.R11/
 │   │   ├── lstm_model.py             # Masked Causal Many-to-Many LSTM
 │   │   ├── metrics.py                # Chọn ngưỡng F1, ECE & bộ chỉ số đánh giá
 │   │   └── benchmark.py              # Kiểm định chéo 5-Fold StratifiedGroupKFold & kiểm tra 2013 → 2014
-│   ├── models/                       # Mô hình đã huấn luyện (DBN, LSTM, RF, trọng số Hybrid, mẫu giải thích DBN)
+│   ├── models/                       # Mô hình đã huấn luyện (DBN, LSTM, trọng số Hybrid, mẫu giải thích DBN)
 │   ├── results/                      # benchmark_folds.csv, benchmark_summary.csv, hybrid_weights_by_fold.json, temporal_holdout.csv
 │   ├── reports/                      # experimental_results.md, hypothesis_analysis.md, temporal_holdout.md
 │   └── notebooks/02_model_evaluation.ipynb            # Biểu đồ so sánh mô hình, kiểm chứng H1–H3

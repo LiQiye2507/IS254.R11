@@ -17,8 +17,7 @@ Thư mục này chứa toàn bộ dữ liệu gốc, tài liệu mô tả và t�
     ├── studentInfo.csv               # Thông tin nhân khẩu học & kết quả cuối (32.593 dòng)
     ├── studentRegistration.csv       # Ngày đăng ký & ngày hủy môn (32.593 dòng)
     ├── studentVle.csv                # Nhật ký click LMS (10,6 triệu dòng - 432 MB)
-    ├── vle.csv                       # Metadata các hoạt động trên LMS (6.364 dòng)
-    └── oulad.zip                     # File nén bộ dữ liệu gốc (~44.5 MB)
+    └── vle.csv                       # Metadata các hoạt động trên LMS (6.364 dòng)
 
 2.Data_processing/
 ├── scripts/

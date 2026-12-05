@@ -1,7 +1,7 @@
 """
 DSS Inference & Analytics Engine (`5.DSS_system/api/service.py`)
 -------------------------------------------------------
-Quản lý nạp mô hình đã huấn luyện (`DBN 5-Tier`, `Masked LSTM`, `Baseline RF`),
+Quản lý nạp mô hình đã huấn luyện (`DBN 5-Tier`, `Masked LSTM`, trọng số Hybrid),
 truy vấn dự báo cá nhân, phân tích tổng quan khóa học (Cohort Overview),
 danh sách cảnh báo sớm (Watchlist) và giải thích nhân quả (Explainable AI).
 """

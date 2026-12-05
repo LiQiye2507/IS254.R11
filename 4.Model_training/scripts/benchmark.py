@@ -130,7 +130,6 @@ def train_and_evaluate(data: dict, tr_idx: np.ndarray, te_idx: np.ndarray, seed:
 
     # C. Mô hình đối chứng (RF & LR) huấn luyện riêng cho từng tuần T
     t_base = time.time()
-    rf_models_by_w = {}
     for name, model_type in [('Baseline_RF', 'rf'), ('Baseline_LR', 'lr')]:
         val_probs[name], test_probs[name] = {}, {}
         for w in EVAL_WEEKS:
@@ -140,8 +139,6 @@ def train_and_evaluate(data: dict, tr_idx: np.ndarray, te_idx: np.ndarray, seed:
                 model_type=model_type, random_state=seed,
             )
             val_probs[name][w] = pipe.predict_proba(snap_w.iloc[val_idx].reset_index(drop=True))[:, 1]
-            if model_type == 'rf':
-                rf_models_by_w[w] = pipe
     print(f"  + [Baseline]    Hoàn tất RF & LR trên 6 mốc tuần ({time.time() - t_base:.2f}s)")
 
     # D. Hybrid DSS (RQ3): P = a * P_DBN + (1 - a) * P_LSTM, trọng số a chọn theo AUC-ROC trên Validation
@@ -165,7 +162,7 @@ def train_and_evaluate(data: dict, tr_idx: np.ndarray, te_idx: np.ndarray, seed:
             records.append({'week': w, 'model': name, 'threshold': th,
                             **compute_all_metrics(y_test, test_probs[name][w], threshold=th)})
 
-    trained = {'dbn': dbn_clf, 'lstm': lstm_trainer, 'rf_by_week': rf_models_by_w, 'dbn_test_df': dbn_test_df}
+    trained = {'dbn': dbn_clf, 'lstm': lstm_trainer, 'dbn_test_df': dbn_test_df}
     return records, weights, trained
 
 
@@ -204,15 +201,12 @@ def run_benchmark(n_splits: int = 5, max_folds_to_run: int | None = None, save_a
         print(f"\n--- Fold {fold_idx}/{n_splits} (Train: {len(tr_idx):,} | Test: {len(te_idx):,} | Overlap SV: 0) ---")
         records, hybrid_weights[fold_idx], trained = train_and_evaluate(data, tr_idx, te_idx, seed=42 + fold_idx)
         fold_records.extend({'fold': fold_idx, **r} for r in records)
-        dbn_clf, lstm_trainer, rf_models_by_w, dbn_test_df = (
-            trained['dbn'], trained['lstm'], trained['rf_by_week'], trained['dbn_test_df']
-        )
+        dbn_clf, lstm_trainer, dbn_test_df = trained['dbn'], trained['lstm'], trained['dbn_test_df']
         print(f"  => Tổng thời gian Fold {fold_idx}: {time.time() - t_fold:.2f}s")
 
         # Lưu model artifacts từ Fold 1 và trích xuất ví dụ giải thích nhân quả DBN (H3)
         if fold_idx == 1 and save_artifacts:
             joblib.dump(dbn_clf, os.path.join(models_dir, 'dbn_5tier.joblib'), compress=3)
-            joblib.dump(rf_models_by_w, os.path.join(models_dir, 'baseline_rf_by_week.joblib'), compress=3)
             torch.save(
                 {
                     'model_state_dict': lstm_trainer.model.state_dict(),
