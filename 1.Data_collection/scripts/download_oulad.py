@@ -1,5 +1,5 @@
 """
-Script tải và giải nén bộ dữ liệu OULAD (Open University Learning Analytics Dataset) từ Figshare.
+Script tải và giải nén bộ dữ liệu OULAD (Open University Learning Analytics Dataset) từ kho UCI.
 Dữ liệu sẽ được lưu vào thư mục: 1.Data_collection/data/raw/
 """
 
@@ -15,7 +15,7 @@ if hasattr(sys.stdout, 'reconfigure'):
 # Xác định đường dẫn gốc của dự án (project root)
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 RAW_DIR = os.path.join(PROJECT_ROOT, '1.Data_collection', 'data', 'raw')
-URL = 'https://ndownloader.figshare.com/files/8606371'
+URL = 'https://archive.ics.uci.edu/static/public/349/open+university+learning+analytics+dataset.zip'
 ZIP_PATH = os.path.join(RAW_DIR, 'oulad.zip')
 
 
@@ -27,15 +27,18 @@ def download_and_extract(force=False):
         print(f"ℹ️ Đã tìm thấy {len(csv_files)} file CSV trong '{RAW_DIR}'. Bỏ qua bước tải xuống.")
         print("  (Nếu muốn tải lại từ đầu, hãy gọi download_and_extract(force=True))")
     else:
-        print(f"⏳ Đang tải bộ dữ liệu OULAD từ Figshare (~44.5 MB)...")
-        opener = urllib.request.build_opener()
-        opener.addheaders = [('User-Agent', 'Mozilla/5.0')]
-        urllib.request.install_opener(opener)
+        print("⏳ Đang tải bộ dữ liệu OULAD từ kho UCI (~45 MB, có thể mất vài phút)...")
         urllib.request.urlretrieve(URL, ZIP_PATH)
         print("✅ Tải xuống hoàn tất! Đang giải nén tập tin...")
 
+        # Bản UCI ghi giá trị thiếu là "?" -> đổi về "" như bản gốc để pandas đọc thành NaN
         with zipfile.ZipFile(ZIP_PATH, 'r') as zip_ref:
-            zip_ref.extractall(RAW_DIR)
+            for name in zip_ref.namelist():
+                if name.endswith('.csv'):
+                    out_path = os.path.join(RAW_DIR, os.path.basename(name))
+                    with zip_ref.open(name) as src, open(out_path, 'wb') as dst:
+                        for line in src:
+                            dst.write(line.replace(b'"?"', b'""'))
         print("✅ Giải nén thành công!")
 
     print(f"\n📂 Danh sách file dữ liệu trong '{os.path.relpath(RAW_DIR, PROJECT_ROOT)}':")

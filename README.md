@@ -51,7 +51,7 @@ flowchart LR
 ```text
 IS254.R11/
 ├── 1.Data_collection/                # Giai đoạn 1: Thu thập dữ liệu
-│   ├── scripts/download_oulad.py     # Tải & giải nén OULAD từ Figshare
+│   ├── scripts/download_oulad.py     # Tải & giải nén OULAD từ kho UCI
 │   └── data/raw/                     # 7 file CSV gốc (repo chỉ giữ assessments, studentInfo, studentRegistration)
 │
 ├── 2.Data_processing/                # Giai đoạn 2: Tiền xử lý & tạo đặc trưng theo tuần
@@ -113,6 +113,7 @@ python 4.Model_training/scripts/benchmark.py            # Kiểm định chéo 5
 python 4.Model_training/scripts/benchmark.py --temporal # Học trên 2013, đánh giá trên 2014
 python -m pytest tests -q                               # Kiểm thử chống rò rỉ dữ liệu
 ```
+*Nếu script không tải được, tải thủ công file zip tại [UCI – OULAD](https://archive.ics.uci.edu/dataset/349/open+university+learning+analytics+dataset) và giải nén 7 file CSV vào `1.Data_collection/data/raw/` (giá trị thiếu trong bản UCI ghi là `"?"`, script tự đổi về ô trống; nếu giải nén tay cần đổi tương tự).*
 
 ### 3. Khởi chạy Dịch vụ FastAPI & Giao diện Dashboard Streamlit
 
