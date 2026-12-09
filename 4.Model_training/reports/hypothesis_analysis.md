@@ -65,10 +65,13 @@ So sánh với lần chạy trước khi bổ sung click: cùng mẫu 29.915 lư
 - **Recall cao hơn không có nghĩa là mô hình tốt hơn:** Recall 0.85 của DBN đi kèm Precision và Accuracy thấp nhất trong 5 mô hình. DBN đang cảnh báo rộng tay hơn, đây là đánh đổi ở bước chọn ngưỡng, không phải ưu thế phân biệt.
 - **DBN thấp nhất trong 5 mô hình:** ở T = 2, bốn mô hình còn lại gần như ngang nhau về AUC-ROC (LR 0.7581, Hybrid 0.7569, LSTM 0.7560, RF 0.7532), còn DBN thấp hơn rõ (0.7083).
 
-**Nguyên nhân có thể (liên quan đến thiết kế DBN, cần kiểm chứng thêm):**
-1. **Rời rạc hóa làm mất thông tin.** Mỗi lát cắt, click chỉ được chia 4 mức (không truy cập / thấp / trung bình / cao), và đặc trưng nền cũng được gộp thành nhóm thô (IMD 4 mức, tín chỉ 3 mức). Các mô hình còn lại dùng giá trị liên tục: log số click, số ngày truy cập, one-hot đầy đủ.
+**Nguyên nhân có thể (liên quan đến thiết kế DBN):**
+1. **Mức độ chi tiết của rời rạc hóa không phải nguyên nhân chính** (đã kiểm chứng, xem [dbn_sensitivity.md](dbn_sensitivity.md)):
+   - Chia chi tiết hơn (click 5 mức, điểm 5 ngưỡng) làm AUC-ROC tại T = 2–4 **giảm** 0.014–0.022, ở 19/20 lần so sánh theo fold, vì bảng xác suất lớn hơn phải ước lượng từ bằng chứng đầu kỳ thưa.
+   - Chia thô hơn giúp một chút nhưng không đồng đều: điểm 2 ngưỡng (40/70) tăng 0.006–0.010 tại T = 2–12; click 2 mức tăng 0.015 tại T = 8 nhưng giảm 0.013 tại T = 2.
+   - Không phương án nào tăng quá 0.015 AUC-ROC; tốt nhất ở T = 2 là 0.717, vẫn thấp hơn LSTM khoảng 0.04.
 2. **Đường truyền thông tin từ đầu kỳ tới nút đích bị suy giảm.** Ở T = 2, thông tin click tuần 1–2 phải đi qua chuỗi 5 nút click tương lai chưa quan sát (`click_S2` → … → `click_S6`) mới tới `at_risk`. Mỗi bước chuyển qua một bảng xác suất 4 trạng thái, nên tín hiệu bị "pha loãng". Nút `at_risk` đã dùng hết số cha tối đa (4) cho các cạnh bắt buộc, nên thuật toán học cấu trúc không thể thêm cạnh trực tiếp từ bằng chứng đầu kỳ.
-3. **Hướng cải thiện:** tăng số mức rời rạc hóa cho click, nới giới hạn số cha của `at_risk`, hoặc dùng mạng chuyển tiếp 2-TBN.
+3. **Hướng cải thiện:** tập trung vào cấu trúc mạng: nới giới hạn số cha của `at_risk`, hoặc dùng mạng chuyển tiếp 2-TBN. Tăng số mức rời rạc hóa không giúp ích (mục 1).
 
 ---
 
@@ -196,7 +199,7 @@ Kiểm định chéo 5-fold trộn mọi kỳ học, nên chưa trả lời đư
 ## Giới hạn của phân tích
 
 - **5 fold chưa phải kiểm định thống kê chính thức.** Kết quả "5/5 fold" là bằng chứng nhất quán mạnh nhưng không thay được kiểm định đó; các chênh lệch nhỏ (dưới 0.005 AUC-ROC) nên xem là tương đương.
-- **Phân vị chia mức click của DBN được tính trên toàn bộ mẫu**, kể cả tập test của từng fold. Cách tính này không dùng nhãn, nên ảnh hưởng dự kiến nhỏ, nhưng về nguyên tắc nên tính lại trên tập train của từng fold.
-- **Kết quả gắn với một cấu hình cụ thể.** Mỗi mô hình dùng một bộ siêu tham số cố định; kết luận về DBN có thể thay đổi khi thiết kế lại cách rời rạc hóa và cấu trúc mạng.
+- **Phân vị chia mức click của DBN được tính trên toàn bộ mẫu**, kể cả tập test của từng fold. Đã kiểm chứng: tính lại trên tập train của từng fold chỉ làm AUC-ROC thay đổi tối đa 0.0002 ([dbn_sensitivity.md](dbn_sensitivity.md)), nên không gây rò rỉ đáng kể.
+- **Kết quả gắn với một cấu hình cụ thể.** Mỗi mô hình dùng một bộ siêu tham số cố định. Kết luận về DBN không đổi khi thay cách rời rạc hóa (5 phương án), nhưng có thể thay đổi khi thiết kế lại cấu trúc mạng.
 - **Chống rò rỉ thông tin tương lai đã được kiểm thử tự động** (`tests/test_leakage.py`): thay đổi mọi dữ liệu sau tuần T không làm thay đổi đặc trưng tại tuần T của cả ba nhóm mô hình. Kiểm thử chỉ bao phủ bước tạo đặc trưng và đầu ra LSTM, chưa bao phủ toàn bộ quá trình huấn luyện.
 - **Không so trực tiếp với số liệu của các phiên bản trước.** Phiên bản đầu tiên chỉ đánh giá 25.814 lượt có ít nhất một bài nộp, không có click LMS, và mô hình đối chứng dùng ngưỡng cố định 0.5, nên các chỉ số tuyệt đối không so sánh trực tiếp được.

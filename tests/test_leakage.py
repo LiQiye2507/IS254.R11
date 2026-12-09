@@ -80,6 +80,20 @@ def test_dbn_observed_slices_ignore_future(data):
                 assert d1[col].equals(d2[col]), col
 
 
+def test_dbn_fold_quantiles_ignore_test_rows(data):
+    # Phân vị click tính trên tập train: thay đổi click của các dòng test không đổi mức click của dòng train
+    enr, grd, _, _ = data
+    train = np.arange(0, len(enr), 2)
+    enr_b = enr.copy()
+    enr_b.loc[1::2, CLICK_COLS] = enr_b.loc[1::2, CLICK_COLS] * 10 + 5
+    d1 = build_dbn_discretized_dataset(enr, grd, click_levels=5, quantile_idx=train)
+    d2 = build_dbn_discretized_dataset(enr_b, grd, click_levels=5, quantile_idx=train)
+    for s_name, _, _ in DBN_SLICES:
+        col = f'click_{s_name}'
+        assert d1[col].iloc[train].equals(d2[col].iloc[train]), col
+    assert d1['click_S3'].nunique() == 6  # C0_None + 5 mức
+
+
 def test_dbn_week_mapping_never_uses_future_slice():
     for week_t in range(1, 21):
         eff = dbn_effective_week(week_t)

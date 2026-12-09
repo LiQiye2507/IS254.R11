@@ -91,6 +91,15 @@ def _prepare_data() -> dict:
     return data
 
 
+def _split_fit_val(tr_idx: np.ndarray, groups: np.ndarray, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    """Tách 15% sinh viên của tập Train làm Validation chung (theo sinh viên, không trùng)."""
+    gss = GroupShuffleSplit(n_splits=1, test_size=0.15, random_state=seed)
+    fit_rel, val_rel = next(gss.split(tr_idx, groups=groups[tr_idx]))
+    fit_idx, val_idx = tr_idx[fit_rel], tr_idx[val_rel]
+    assert not set(groups[fit_idx]) & set(groups[val_idx])
+    return fit_idx, val_idx
+
+
 def train_and_evaluate(data: dict, tr_idx: np.ndarray, te_idx: np.ndarray, seed: int):
     """
     Huấn luyện 5 mô hình trên tr_idx và đánh giá trên te_idx tại các mốc EVAL_WEEKS.
@@ -102,10 +111,7 @@ def train_and_evaluate(data: dict, tr_idx: np.ndarray, te_idx: np.ndarray, seed:
     dbn_full_df, seq_x, loss_mask = data['dbn_full_df'], data['seq_x'], data['loss_mask']
     y_all, groups = data['y_all'], data['groups']
 
-    gss = GroupShuffleSplit(n_splits=1, test_size=0.15, random_state=seed)
-    fit_rel, val_rel = next(gss.split(tr_idx, groups=groups[tr_idx]))
-    fit_idx, val_idx = tr_idx[fit_rel], tr_idx[val_rel]
-    assert not set(groups[fit_idx]) & set(groups[val_idx])
+    fit_idx, val_idx = _split_fit_val(tr_idx, groups, seed)
     y_val, y_test = y_all[val_idx], y_all[te_idx]
     val_probs, test_probs = {}, {}  # model -> {week: xác suất}
     print(f"  + Fit: {len(fit_idx):,} | Val: {len(val_idx):,} | Test: {len(te_idx):,}")
@@ -479,6 +485,89 @@ def _write_tier_report(df_tiers: pd.DataFrame):
         f.write("\n".join(lines) + "\n")
 
 
+# (mã, mô tả, tham số rời rạc hóa, phân vị click tính trên tập fit của fold?)
+DBN_SENSITIVITY = [
+    ('base', 'Hiện tại: click 3 mức, điểm 40/55/70, phân vị trên toàn mẫu', {}, False),
+    ('base_foldq', 'Như hiện tại, phân vị click tính trên tập huấn luyện của fold', {}, True),
+    ('click2', 'Click 2 mức', {'click_levels': 2}, True),
+    ('click5', 'Click 5 mức', {'click_levels': 5}, True),
+    ('score2', 'Điểm 2 ngưỡng (40/70)', {'score_cuts': (40.0, 70.0)}, True),
+    ('score5', 'Điểm 5 ngưỡng (40/50/60/70/80)', {'score_cuts': (40.0, 50.0, 60.0, 70.0, 80.0)}, True),
+]
+
+
+def run_dbn_sensitivity(n_splits: int = 5):
+    """
+    Độ nhạy của DBN theo cách rời rạc hóa (Mục 8 DSS_plan.docx): cùng fold, cùng Validation, cùng cách chọn ngưỡng
+    với benchmark chính. Kết quả: results/dbn_sensitivity.csv và reports/dbn_sensitivity.md.
+    """
+    t0 = time.time()
+    enrollments, grid = load_base_enrollments_and_schedule()
+    y_all = enrollments['at_risk'].to_numpy(dtype=np.int32)
+    groups = enrollments['id_student'].to_numpy()
+    sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=42)
+    global_tables = {}
+    records = []
+    for fold_idx, (tr_idx, te_idx) in enumerate(sgkf.split(enrollments, y_all, groups=groups), start=1):
+        fit_idx, val_idx = _split_fit_val(tr_idx, groups, seed=42 + fold_idx)
+        for code, _, kwargs, fold_q in DBN_SENSITIVITY:
+            if fold_q:
+                table = build_dbn_discretized_dataset(enrollments, grid, quantile_idx=fit_idx, **kwargs)
+            else:
+                if code not in global_tables:
+                    global_tables[code] = build_dbn_discretized_dataset(enrollments, grid, **kwargs)
+                table = global_tables[code]
+            clf = FiveTierDBNClassifier(max_indegree=4, ess=15.0)
+            clf.fit(table.iloc[fit_idx].reset_index(drop=True))
+            val_df = table.iloc[val_idx].reset_index(drop=True)
+            test_df = table.iloc[te_idx].reset_index(drop=True)
+            for w in EVAL_WEEKS:
+                th = tune_f1_threshold(y_all[val_idx], clf.predict_proba_at_week(val_df, w))
+                records.append({'fold': fold_idx, 'config': code, 'week': w, 'threshold': th,
+                                'n_edges': len(clf.learned_edges),
+                                **compute_all_metrics(y_all[te_idx], clf.predict_proba_at_week(test_df, w), threshold=th)})
+            print(f"  Fold {fold_idx} | {code:<10} | AUC T=2: {records[-6]['auc_roc']:.4f} | T=20: {records[-1]['auc_roc']:.4f} "
+                  f"| {time.time() - t0:.0f}s")
+
+    df = pd.DataFrame(records)
+    df.to_csv(os.path.join(STAGE_DIR, 'results', 'dbn_sensitivity.csv'), index=False)
+    _write_sensitivity_report(df)
+    return df
+
+
+def _write_sensitivity_report(df: pd.DataFrame):
+    ref = 'base_foldq'
+    weeks = EVAL_WEEKS
+    head = "| Cấu hình | " + " | ".join(f"T = {w}" for w in weeks) + " |"
+    sep = "| :-- | " + " | ".join(":-:" for _ in weeks) + " |"
+    lines = [
+        "# Độ nhạy của DBN theo cách rời rạc hóa",
+        "",
+        "> Cùng 5 fold `StratifiedGroupKFold` theo sinh viên, cùng tập Validation và cùng cách chọn ngưỡng F1 với "
+        "benchmark chính; chỉ thay đổi cách rời rạc hóa của DBN. Mỗi ô: trung bình ± độ lệch chuẩn qua 5 fold (tập Test).",
+        "",
+        "| Mã | Cấu hình |",
+        "| :-- | :-- |",
+        *[f"| `{c}` | {d} |" for c, d, _, _ in DBN_SENSITIVITY],
+    ]
+    for metric, title in [('auc_roc', 'AUC-ROC'), ('f1', 'F1'), ('ece', 'ECE')]:
+        lines += ["", f"## {title}", "", head, sep]
+        for code, _, _, _ in DBN_SENSITIVITY:
+            g = df[df['config'] == code].groupby('week')[metric]
+            lines.append(f"| `{code}` | " + " | ".join(f"{g.mean()[w]:.4f} ± {g.std(ddof=1)[w]:.4f}" for w in weeks) + " |")
+    lines += ["", f"## Chênh lệch AUC-ROC so với `{ref}` theo từng fold", "",
+              "Mỗi ô: hiệu số trung bình ± độ lệch chuẩn, trong ngoặc là số fold cấu hình đó cao hơn.", "", head, sep]
+    piv = df.pivot_table(index=['fold', 'week'], columns='config', values='auc_roc')
+    for code, _, _, _ in DBN_SENSITIVITY:
+        if code == ref:
+            continue
+        d = (piv[code] - piv[ref]).unstack('week')
+        lines.append(f"| `{code}` | " + " | ".join(
+            f"{d[w].mean():+.4f} ± {d[w].std(ddof=1):.4f} ({int((d[w] > 0).sum())}/{len(d)})" for w in weeks) + " |")
+    with open(os.path.join(STAGE_DIR, 'reports', 'dbn_sensitivity.md'), 'w', encoding='utf-8') as f:
+        f.write("\n".join(lines) + "\n")
+
+
 def run_temporal_holdout():
     """
     Kiểm tra tổng quát theo thời gian (Mục 4 DSS_plan.docx): học trên các kỳ 2013, đánh giá trên các kỳ 2014.
@@ -545,7 +634,12 @@ if __name__ == '__main__':
     parser.add_argument('--max-folds', type=int, default=None)
     parser.add_argument('--no-save', action='store_true')
     parser.add_argument('--temporal', action='store_true', help='Học trên 2013, đánh giá trên 2014')
+    parser.add_argument('--dbn-sensitivity', action='store_true', help='Độ nhạy của DBN theo cách rời rạc hóa')
     args = parser.parse_args()
+
+    if args.dbn_sensitivity:
+        run_dbn_sensitivity(n_splits=args.splits)
+        sys.exit(0)
 
     if args.temporal:
         run_temporal_holdout()

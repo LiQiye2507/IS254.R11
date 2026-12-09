@@ -188,6 +188,34 @@ RQ3: kết hợp trong DSS & Theo vai trò & Hybrid ngang LSTM (trọng số DBN
 \end{tabular}
 \end{frame}
 
+\begin{frame}{Độ nhạy của DBN theo cách rời rạc hóa}
+\centering
+\small
+\begin{tabular}{l cccc}
+\toprule
+ & \multicolumn{4}{c}{AUC-ROC} \\
+\cmidrule(lr){2-5}
+Cấu hình & $T=2$ & $T=4$ & $T=8$ & $T=16$ \\
+\midrule
+Hiện tại (click 3 mức, điểm 40/55/70) & .708 & .760 & .818 & .907 \\
+Phân vị click tính theo fold & .708 & .760 & .818 & .907 \\
+Click 2 mức & .696 & .763 & \textbf{.833} & .908 \\
+Click 5 mức & .693 & .746 & .821 & .904 \\
+Điểm 2 ngưỡng (40/70) & \textbf{.717} & \textbf{.770} & .824 & .906 \\
+Điểm 5 ngưỡng & .686 & .746 & .824 & \textbf{.911} \\
+\midrule
+LSTM (tham chiếu) & .756 & .813 & .868 & .925 \\
+\bottomrule
+\end{tabular}
+
+\vspace{3mm}
+\raggedright
+\begin{itemize}
+\item Chia \textbf{chi tiết hơn} làm DBN \textbf{kém đi} ở đầu kỳ (bảng xác suất lớn, dữ liệu thưa).
+\item Không cấu hình nào tăng quá 0,015 AUC; vẫn thấp hơn LSTM khoảng 0,04 $\Rightarrow$ H1 bị bác bỏ \textbf{không phụ thuộc} cách rời rạc hóa.
+\end{itemize}
+\end{frame}
+
 \begin{frame}{Tổng quát theo thời gian và giải thích của DBN}
 \begin{columns}[T]
 \begin{column}{0.48\textwidth}
@@ -280,8 +308,8 @@ $T$ & Ngưỡng & Low/High & Được cảnh báo & Đúng trong High & Medium \
 \item LSTM: hiệu chỉnh tốt từ tuần 2, tổng quát được giữa các năm, nhưng \textbf{chỉ ngang} các mô hình đối chứng.
 \item Lý do chọn LSTM là \textbf{lợi ích vận hành}: một mô hình cho mọi tuần, có đường xu hướng rủi ro, xác suất đáng tin cậy.
 \item DBN: kém chính xác hơn nhưng \textbf{giải thích được} từng sinh viên.
-\item Hạn chế: chưa kiểm định thống kê chính thức; ngưỡng click của DBN tính trên toàn bộ mẫu; chưa đánh giá với cố vấn thực tế; nhóm High chưa giới hạn theo năng lực cố vấn.
-\item Hướng phát triển: rời rạc hóa chi tiết hơn, cấu trúc 2-TBN, nghiên cứu người dùng với cố vấn học tập.
+\item Hạn chế: chưa kiểm định thống kê chính thức; chưa đánh giá với cố vấn thực tế; nhóm High chưa giới hạn theo năng lực cố vấn.
+\item Hướng phát triển: cải tiến cấu trúc DBN (nới giới hạn số cha của nút đích, 2-TBN), nghiên cứu người dùng với cố vấn học tập.
 \end{itemize}
 \vfill
 \centering

@@ -254,13 +254,36 @@ def compute_snapshot_features_at_week(enrollments: pd.DataFrame, grid: pd.DataFr
     return out
 
 
-def build_dbn_discretized_dataset(enrollments: pd.DataFrame, grid: pd.DataFrame) -> pd.DataFrame:
+DEFAULT_SCORE_CUTS = (40.0, 55.0, 70.0)
+_DEFAULT_PERF_LABELS = ['F_lt40', 'D_40_55', 'CB_55_70', 'A_ge70']
+_DEFAULT_STATE_LABELS = ['HighRisk_lt40', 'MedRisk_40_55', 'LowRisk_55_70', 'Strong_ge70']
+_DEFAULT_CLICK_LABELS = ['C1_Low', 'C2_Mid', 'C3_High']
+
+
+def build_dbn_discretized_dataset(
+    enrollments: pd.DataFrame,
+    grid: pd.DataFrame,
+    click_levels: int = 3,
+    score_cuts: tuple = DEFAULT_SCORE_CUTS,
+    quantile_idx: np.ndarray | None = None,
+) -> pd.DataFrame:
     """
     Xây dựng bảng biến rời rạc hóa 5 tầng cho Mạng Bayesian Động (DBN) trên 6 lát cắt thời gian:
       S1=[1..2], S2=[3..4], S3=[5..8], S4=[9..12], S5=[13..16], S6=[17..20].
     Tại thời điểm dự đoán T, chỉ các lát cắt có end_week <= T được đưa vào bằng chứng (evidence);
     các lát cắt tương lai (> T) để trống để DBN tự động marginalize!
+    Tham số rời rạc hóa (phân tích độ nhạy, Mục 8 DSS_plan.docx):
+      click_levels: số mức phân vị của click khác 0 (ngoài mức C0_None);
+      score_cuts  : ngưỡng điểm cho nút kết quả và nút trạng thái tích lũy;
+      quantile_idx: các dòng dùng để tính phân vị click (None = mọi lượt đăng ký; nên truyền tập train).
+    Giá trị mặc định cho đúng bảng mà mô hình DSS đã học.
     """
+    is_default_cuts = tuple(score_cuts) == DEFAULT_SCORE_CUTS
+    n_bins = len(score_cuts) + 1
+    perf_labels = _DEFAULT_PERF_LABELS if is_default_cuts else [f'P{k}' for k in range(n_bins)]
+    state_labels = _DEFAULT_STATE_LABELS if is_default_cuts else [f'St{k}' for k in range(n_bins)]
+    click_labels = _DEFAULT_CLICK_LABELS if click_levels == 3 else [f'C{k + 1}' for k in range(click_levels)]
+    q_rows = np.arange(len(enrollments)) if quantile_idx is None else np.asarray(quantile_idx)
     n_enr = len(enrollments)
     dbn_df = pd.DataFrame(index=range(n_enr))
 
@@ -321,16 +344,13 @@ def build_dbn_discretized_dataset(enrollments: pd.DataFrame, grid: pd.DataFrame)
         mean_eff = w_agg.get('mean_eff', pd.Series(0.0, index=range(n_enr))).fillna(0.0).to_numpy()
         n_late = w_agg.get('n_late', pd.Series(0, index=range(n_enr))).fillna(0).to_numpy()
 
-        # Rời rạc hóa điểm số theo đúng 4 ngưỡng của Đề cương (<40, 40-55, 55-70, >=70) + NoEvent / Missed
+        # Rời rạc hóa điểm số theo ngưỡng score_cuts (mặc định <40, 40-55, 55-70, >=70) + NoEvent / Missed
         perf_bin = np.full(n_enr, 'NoEvent', dtype=object)
         has_act = (n_sub + n_miss) > 0
         only_missed = has_act & (n_sub == 0)
         has_sub = n_sub > 0
         perf_bin[only_missed] = 'Missed_0'
-        perf_bin[has_sub & (mean_eff < 40.0)] = 'F_lt40'
-        perf_bin[has_sub & (mean_eff >= 40.0) & (mean_eff < 55.0)] = 'D_40_55'
-        perf_bin[has_sub & (mean_eff >= 55.0) & (mean_eff < 70.0)] = 'CB_55_70'
-        perf_bin[has_sub & (mean_eff >= 70.0)] = 'A_ge70'
+        perf_bin[has_sub] = np.array(perf_labels, dtype=object)[np.digitize(mean_eff[has_sub], score_cuts)]
 
         # Rời rạc hóa kỷ luật học tập trong cửa sổ (thay thế vai trò thái độ học tập)
         disc_bin = np.full(n_enr, 'NoEvent', dtype=object)
@@ -345,22 +365,22 @@ def build_dbn_discretized_dataset(enrollments: pd.DataFrame, grid: pd.DataFrame)
         w_sc = snap['weighted_score'].to_numpy()
         m_cnt = snap['missed_count'].to_numpy()
         cum_state[act_mask & (m_cnt >= 2)] = 'Critical_MultiMiss'
-        cum_state[act_mask & (m_cnt < 2) & (w_sc < 40.0)] = 'HighRisk_lt40'
-        cum_state[act_mask & (m_cnt < 2) & (w_sc >= 40.0) & (w_sc < 55.0)] = 'MedRisk_40_55'
-        cum_state[act_mask & (m_cnt < 2) & (w_sc >= 55.0) & (w_sc < 70.0)] = 'LowRisk_55_70'
-        cum_state[act_mask & (m_cnt == 0) & (w_sc >= 70.0)] = 'Strong_ge70'
-        cum_state[act_mask & (m_cnt == 1) & (w_sc >= 70.0)] = 'LowRisk_55_70'
+        sc_bin = np.digitize(w_sc, score_cuts)
+        # Bỏ đúng 1 bài thì không xếp vào mức điểm cao nhất (hạ một bậc)
+        sc_bin = np.where((m_cnt == 1) & (sc_bin == n_bins - 1), n_bins - 2, sc_bin)
+        ok = act_mask & (m_cnt < 2)
+        cum_state[ok] = np.array(state_labels, dtype=object)[sc_bin[ok]]
 
-        # Mức truy cập LMS trong cửa sổ: không truy cập / 3 mức phân vị của click trung bình mỗi tuần
-        # (phân vị tính trên toàn bộ lượt đăng ký, không dùng nhãn)
+        # Mức truy cập LMS trong cửa sổ: không truy cập / click_levels mức phân vị của click trung bình mỗi tuần
+        # (phân vị tính trên các dòng quantile_idx, không dùng nhãn)
         mean_clicks = enrollments[CLICK_COLS[w_start - 1:w_end]].to_numpy().mean(axis=1)
         click_bin = np.full(n_enr, 'C0_None', dtype=object)
         nz = mean_clicks > 0
-        if nz.any():
-            q1, q2 = np.quantile(mean_clicks[nz], [1 / 3, 2 / 3])
-            click_bin[nz] = np.where(
-                mean_clicks[nz] <= q1, 'C1_Low', np.where(mean_clicks[nz] <= q2, 'C2_Mid', 'C3_High')
-            )
+        ref = mean_clicks[q_rows]
+        ref = ref[ref > 0]
+        if nz.any() and ref.size:
+            qs = np.quantile(ref, np.linspace(0, 1, click_levels + 1)[1:-1])
+            click_bin[nz] = np.array(click_labels, dtype=object)[np.digitize(mean_clicks[nz], qs, right=True)]
 
         dbn_df[f'click_{s_name}'] = click_bin
         dbn_df[f'perf_{s_name}'] = perf_bin
