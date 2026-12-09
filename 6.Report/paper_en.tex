@@ -54,7 +54,7 @@ This paper makes the following contributions:
 \item A deployed DSS (FastAPI + Streamlit) that turns predictions into prioritized lists, risk tiers and suggested interventions.
 \end{itemize}
 
-We test three hypotheses formulated before the experiments. \textbf{H1}: in the earliest weeks ($T\le 2$), the DBN is at least as accurate and more stable than the LSTM. \textbf{H2}: from $T\ge 4$, the LSTM outperforms the DBN in F1 and AUC-ROC. \textbf{H3}: the DBN provides interpretable factor-level explanations. We also ask (\textbf{RQ3}) whether a DBN+LSTM hybrid beats either model alone.
+We address three research questions. \textbf{RQ1}: does the five-tier DBN reach acceptable predictive performance on OULAD, a public dataset whose variables differ from those of institutional data? \textbf{RQ2}: how does the performance of the DBN and the LSTM change with the prediction week $T$? \textbf{RQ3}: can the two models be combined in one DSS, with the LSTM predicting and the DBN explaining, and does a DBN+LSTM hybrid beat either model alone? Before the experiments we also stated three hypotheses. \textbf{H1}: in the earliest weeks ($T\le 2$), the DBN is at least as accurate and more stable than the LSTM. \textbf{H2}: from $T\ge 4$, the LSTM outperforms the DBN in F1 and AUC-ROC. \textbf{H3}: the DBN provides interpretable factor-level explanations.
 
 \section{Related Work}
 OULAD was released by Kuzilek \emph{et al.}~\cite{kuzilek2017oulad} and contains demographics, assessment results and daily VLE interactions for 32,593 enrollments in 22 module presentations. It has become a standard benchmark for at-risk prediction. Hlosta \emph{et al.}~\cite{hlosta2017ouroboros} addressed the case where no data from previous presentations is available and trained models within the running course. He \emph{et al.}~\cite{he2015mooc} identified at-risk students in MOOCs week by week with sequentially smoothed logistic regression. Clickstream features alone were shown to be strong predictors by Aljohani \emph{et al.}~\cite{aljohani2019clickstream} using an LSTM, and Waheed \emph{et al.}~\cite{waheed2020vle} reported that deep networks on VLE data outperform logistic regression and SVM baselines.
@@ -105,6 +105,8 @@ Fig.~\ref{fig:arch} shows the overall architecture. All models are implemented i
 \subsection{Five-Tier Dynamic Bayesian Network}
 The DBN organizes discrete variables into five tiers: (1) demographics (gender, age band, disability, region); (2) academic background (highest education, deprivation index group, previous attempts, credits); (3) course context (module and a composite \emph{background readiness} score computed from tiers 1--2 without the label); (4) six temporal slices $S_1,\dots,S_6$ ending at weeks 2, 4, 8, 12, 16 and 20; and (5) the target \emph{at\_risk}. Each slice holds four nodes: assessment performance (no event, missed, $<40$, 40--55, 55--70, $\ge 70$), submission discipline (no event, on time, late, missed), VLE activity (none, or low/medium/high by tercile of non-zero weekly clicks) and a cumulative academic state. Two first-order Markov chains connect consecutive slices: $\textit{state}_{S_{k-1}}\!\rightarrow\!\textit{state}_{S_k}$ and $\textit{click}_{S_{k-1}}\!\rightarrow\!\textit{click}_{S_k}$.
 
+The network is an \emph{unrolled} (wide-format) DBN: the six slices are explicit nodes of a single static network learned jointly, so each slice has its own parameters. It is not a two-slice temporal Bayesian network (2-TBN) whose transition parameters are shared across time. The unrolled form keeps the meaning of each slice explicit and lets the structure differ between early and late slices, at the cost of a fixed number of slices and more parameters to estimate.
+
 The structure is learned with hill climbing on the BIC score~\cite{schwarz1978bic}, with a maximum in-degree of 4. A tier ordering forbids edges that point from a higher tier, or a later slice, to an earlier one, and the domain backbone above is enforced as required edges. Conditional probability tables are estimated with a BDeu prior (equivalent sample size 15) to avoid zero probabilities. At week $T$, only slices observed by $T$ are entered as evidence and later slices are marginalized by variable elimination, so one network serves every week.
 
 To explain a prediction, we compute for each observed factor $e_i$
@@ -122,7 +124,7 @@ The model is trained with a class-weighted binary cross-entropy summed over all 
 Logistic Regression ($C=1$) and Random Forest~\cite{breiman2001rf} (200 trees, depth 12), both with balanced class weights, are trained separately for each week on the cumulative snapshot features. The hybrid model averages the two probabilistic models, $P_{\mathrm{hyb}} = a\,P_{\mathrm{DBN}} + (1-a)\,P_{\mathrm{LSTM}}$, with $a\in\{0,0.1,\dots,1\}$ chosen per week by validation AUC-ROC.
 
 \subsection{Evaluation Protocol}
-We use 5-fold \emph{StratifiedGroupKFold} grouped by student, so no student appears in both training and test data. In each fold, 15\% of the training students form a shared validation set. This set is used for LSTM early stopping, for the hybrid weight, and for choosing an F1-maximizing decision threshold (grid 0.20--0.80, step 0.01) \emph{for every model}, so that F1, recall and accuracy are compared fairly. We report accuracy, precision, recall, F1, AUC-ROC, AUC-PR, the Brier score and the expected calibration error (ECE, 10 bins)~\cite{guo2017calibration} at $T\in\{2,4,8,12,16,20\}$, together with paired per-fold differences. Structure learning depends on variable order, so all runs fix \texttt{PYTHONHASHSEED=0} for reproducibility.
+We use 5-fold \emph{StratifiedGroupKFold} grouped by student, so no student appears in both training and test data. In each fold, 15\% of the training students form a shared validation set. This set is used for LSTM early stopping, for the hybrid weight, and for choosing an F1-maximizing decision threshold (grid 0.20--0.80, step 0.01) \emph{for every model}, so that F1, recall and accuracy are compared fairly. We report accuracy, precision, recall, F1, AUC-ROC, AUC-PR, the Brier score and the expected calibration error (ECE, 10 bins)~\cite{guo2017calibration} at $T\in\{2,4,8,12,16,20\}$, together with paired per-fold differences. The checkpoints coincide with the end weeks of the DBN slices, so the DBN is always evaluated on complete slices. Weeks 1, 6 and 10, which were considered in the project plan, would fall inside a slice and are therefore not used. The LSTM still produces a probability for every week from 1 to 20, and the DSS uses it at every week. We stop at week 20, before the end of the shortest presentations, while a warning can still lead to action. Structure learning depends on variable order, so all runs fix \texttt{PYTHONHASHSEED=0} for reproducibility.
 
 \section{Results}
 \begin{table*}[t]
@@ -167,17 +169,23 @@ Week & Model & Accuracy & Precision & Recall & F1 & AUC-ROC & AUC-PR & ECE \\
 
 Table~\ref{tab:main} reports the main results at the three checkpoint weeks, and Fig.~\ref{fig:curves} shows the full curves over $T\in\{2,4,8,12,16,20\}$. All models improve steadily as evidence accumulates, from an AUC-ROC of about 0.71--0.76 at week 2 to 0.93--0.95 at week 20.
 
-\subsection{H1: DBN versus LSTM in the Earliest Weeks}
+\subsection{RQ1: DBN Performance on OULAD}
+The DBN reaches an AUC-ROC of 0.708 at $T=2$, 0.818 at $T=8$, 0.907 at $T=16$ and 0.931 at $T=20$, with F1 rising from 0.679 to 0.856. From mid-semester onward this performance is acceptable for an early-warning tool, and at $T\ge16$ the DBN is within 0.018 AUC-ROC of the best model. Its weak point is the first weeks, where it is the least accurate and the least calibrated model (Sections~\ref{sec:h1} and~\ref{sec:calib}). In short, the five-tier design transfers to OULAD, but mainly as an explanation tool rather than as the most accurate predictor.
+
+\subsection{RQ2: Performance over Time}
+The largest gains occur between weeks 2 and 8, when the first assessments fall due; for example, the LSTM's AUC-ROC rises from 0.756 to 0.868. The gap between the DBN and the LSTM is widest at $T=4$--8 (about 0.05 AUC-ROC) and narrows to 0.015 at $T=20$. In contrast, the LSTM, the hybrid, Random Forest and Logistic Regression stay within 0.01 AUC-ROC of one another at every week. The relative ranking of the two main models therefore does not reverse over time; only the size of the gap changes.
+
+\subsection{H1: DBN versus LSTM in the Earliest Weeks}\label{sec:h1}
 H1 is \textbf{not supported}. At $T=2$ the DBN is lower than the LSTM by $0.048\pm0.014$ AUC-ROC and $0.019\pm0.004$ F1, on all 5 folds. Its across-fold standard deviation is also larger on 4 of 6 metrics. Its higher recall (0.854) comes with the lowest precision and accuracy, which reflects a more liberal threshold rather than better discrimination. We attribute the gap to two design choices. Discretizing clicks into only four levels loses information. In addition, early evidence must pass through five unobserved future click nodes before reaching \emph{at\_risk}, whose four parent slots are already taken by required edges, so the early signal is diluted.
 
 \subsection{H2: LSTM from Week 4 Onward}
 H2 is \textbf{supported}: the LSTM beats the DBN in both AUC-ROC and F1 on 5/5 folds at every $T\ge4$. The margin peaks at $T=4$--$8$ (+0.050--0.053 AUC-ROC) and narrows to +0.015 at $T=20$. However, the claimed reason, learning complex behavioral sequences, is only weakly supported. The LSTM exceeds Random Forest, which sees only cumulative features, on 3--5 of 5 folds, but always by less than 0.004 AUC-ROC, and the F1 values are within $\pm0.005$. Two explanations fit. Eleven of the 18 LSTM channels are themselves cumulative statistics, and assessments are sparse, with on average only 4.4 assessments due by week 20.
 
-\subsection{Calibration}
+\subsection{Calibration}\label{sec:calib}
 Because the DSS maps probabilities to tiers, calibration matters. The LSTM and the hybrid keep ECE below 0.023 at every week and have the lowest or near-lowest Brier score. The DBN is miscalibrated in the first half of the course (ECE 0.038--0.062 at $T=2$--12), consistent with its posterior being pulled toward the prior when evidence is scarce, but it becomes the best calibrated model at $T=16$--20. Optimal thresholds are below 0.5 early (0.34--0.42 at $T=2$) and rise to 0.43--0.53 at $T=20$.
 
-\subsection{RQ3: Hybrid Model}
-The DBN weight selected on validation is only 0--0.3, so the hybrid is almost identical to the LSTM. Its gain is at most +0.001 AUC-ROC, consistent across folds at $T=2,16,20$ but of no practical relevance. The initial design assumed a DBN weight of 0.6 for $T\le2$, which the data contradicts, so the deployed system reads the weights selected on validation instead.
+\subsection{RQ3: Combining the Two Models}
+Combining the models by weighted averaging brings no accuracy gain. The DBN weight selected on validation is only 0--0.3, so the hybrid is almost identical to the LSTM. Its gain is at most +0.001 AUC-ROC, consistent across folds at $T=2,16,20$ but of no practical relevance. The initial design assumed a DBN weight of 0.6 for $T\le2$, which the data contradicts, so the deployed system reads the weights selected on validation instead. The useful combination is therefore a division of roles: the LSTM (or the hybrid) supplies the risk probability and trend, and the DBN supplies the explanation (Section~\ref{sec:h3}).
 
 \subsection{Temporal Generalization (2013$\rightarrow$2014)}
 \begin{table}[t]
@@ -201,7 +209,7 @@ $T$ & DBN & LSTM & Hybrid & RF & LR \\
 
 Cross-validation mixes presentations, whereas a deployed system must use past cohorts to predict future ones. We therefore train on 12,555 enrollments from 2013 and test on 13,389 enrollments from 2014, excluding module CCC, which exists only in 2014 (Table~\ref{tab:temporal}). The LSTM and the hybrid lose less than 0.01 AUC-ROC at $T=2$ and $T\ge12$. Losses are largest at $T=4$--8 (about 0.02--0.03 for LSTM, hybrid and RF). The DBN barely changes and even improves at $T=8$, which suggests that coarse discretization is robust to distribution shift. The model ranking is largely preserved. This is a single split with half the training data of cross-validation, so it mixes temporal shift with reduced data.
 
-\subsection{H3: Explanations}
+\subsection{H3: Explanations}\label{sec:h3}
 \begin{table}[t]
 \caption{DBN explanation for one student (module AAA, 2013J) at $T=8$: $P(\textit{at\_risk})=0.909$, tier \emph{High}; actual outcome \emph{Withdrawn}.}
 \label{tab:explain}
@@ -235,19 +243,21 @@ The DSS exposes REST endpoints (\texttt{/cohort/overview}, \texttt{/predict/dbn}
 
 \section{Discussion and Limitations}
 \begin{table}[t]
-\caption{Summary of hypotheses.}
+\caption{Summary of research questions and hypotheses.}
 \label{tab:hyp}
 \centering
 \footnotesize
 \begin{tabular}{p{0.38\columnwidth} p{0.14\columnwidth} p{0.32\columnwidth}}
 \toprule
-Hypothesis & Verdict & Main evidence \\
+Question / hypothesis & Verdict & Main evidence \\
 \midrule
+RQ1: DBN acceptable on OULAD & From mid-semester & AUC-ROC .708 ($T{=}2$) to .931 ($T{=}20$) \\
+RQ2: change over $T$ & Gap narrows & DBN$-$LSTM: $-0.05$ at $T{=}4$--8, $-0.015$ at $T{=}20$ \\
 H1: DBN $\ge$ LSTM at $T\le2$ & Not supported & DBN lower AUC-ROC and F1 on 5/5 folds \\
 H2: LSTM $>$ DBN at $T\ge4$ & Supported & 5/5 folds at every $T\ge4$ \\
 \quad reason: sequence learning & Weak & LSTM $-$ RF $<0.004$ AUC-ROC \\
 H3: DBN explains factors & Supported (qualitative) & per-student $\Delta P$ \\
-RQ3: Hybrid $>$ each model & On par with LSTM & DBN weight 0--0.3 \\
+RQ3: combine in a DSS & By role, not by averaging & hybrid $\approx$ LSTM; DBN explains \\
 \bottomrule
 \end{tabular}
 \end{table}

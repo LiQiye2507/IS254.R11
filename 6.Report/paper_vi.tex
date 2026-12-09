@@ -57,7 +57,7 @@ Bài báo có các đóng góp sau:
 \item Một DSS đã triển khai (FastAPI + Streamlit), chuyển kết quả dự đoán thành danh sách ưu tiên, mức rủi ro và khuyến nghị can thiệp.
 \end{itemize}
 
-Chúng tôi kiểm chứng ba giả thuyết được đặt ra trước khi làm thực nghiệm. \textbf{H1}: ở các tuần đầu ($T\le 2$), DBN chính xác ít nhất bằng và ổn định hơn LSTM. \textbf{H2}: từ $T\ge 4$, LSTM có F1 và AUC-ROC cao hơn DBN. \textbf{H3}: DBN giải thích được ảnh hưởng của từng yếu tố. Ngoài ra, chúng tôi đặt câu hỏi (\textbf{RQ3}): mô hình lai DBN+LSTM có tốt hơn từng mô hình riêng lẻ hay không.
+Bài báo trả lời ba câu hỏi nghiên cứu. \textbf{RQ1}: DBN 5 tầng có đạt hiệu năng dự đoán chấp nhận được trên OULAD hay không, khi đây là bộ dữ liệu công khai có cấu trúc biến khác với dữ liệu nội bộ của một trường? \textbf{RQ2}: hiệu năng của DBN và LSTM thay đổi thế nào theo tuần dự báo $T$? \textbf{RQ3}: có thể kết hợp hai mô hình trong một DSS (LSTM dự đoán, DBN giải thích) hay không, và mô hình lai DBN+LSTM có tốt hơn từng mô hình riêng lẻ không? Trước khi làm thực nghiệm, chúng tôi cũng đặt ra ba giả thuyết. \textbf{H1}: ở các tuần đầu ($T\le 2$), DBN chính xác ít nhất bằng và ổn định hơn LSTM. \textbf{H2}: từ $T\ge 4$, LSTM có F1 và AUC-ROC cao hơn DBN. \textbf{H3}: DBN giải thích được ảnh hưởng của từng yếu tố.
 
 \section{Các nghiên cứu liên quan}
 OULAD được Kuzilek và cộng sự~\cite{kuzilek2017oulad} công bố, gồm thông tin nhân khẩu học, kết quả đánh giá và tương tác LMS hằng ngày của 32.593 lượt đăng ký thuộc 22 lớp môn học. Bộ dữ liệu này đã trở thành chuẩn so sánh phổ biến cho bài toán dự đoán sinh viên có nguy cơ. Hlosta và cộng sự~\cite{hlosta2017ouroboros} giải quyết trường hợp không có dữ liệu từ các khóa trước bằng cách huấn luyện mô hình ngay trong khóa học đang diễn ra. He và cộng sự~\cite{he2015mooc} xác định sinh viên có nguy cơ theo từng tuần trên MOOC bằng hồi quy logistic có làm trơn theo thời gian. Aljohani và cộng sự~\cite{aljohani2019clickstream} cho thấy chỉ riêng dữ liệu clickstream đã là yếu tố dự báo mạnh khi dùng LSTM. Waheed và cộng sự~\cite{waheed2020vle} báo cáo mạng học sâu trên dữ liệu LMS vượt hồi quy logistic và SVM.
@@ -108,6 +108,8 @@ Hình~\ref{fig:arch} trình bày kiến trúc tổng thể. Mọi mô hình đư
 \subsection{Mạng Bayesian động 5 tầng}
 DBN tổ chức các biến rời rạc thành 5 tầng: (1) nhân khẩu học (giới tính, nhóm tuổi, khuyết tật, vùng); (2) nền tảng học vấn (trình độ cao nhất, nhóm chỉ số khó khăn IMD, số lần học lại, số tín chỉ); (3) bối cảnh môn học (mã môn và biến tổng hợp \emph{mức sẵn sàng nền tảng}, tính từ tầng 1--2, không dùng nhãn); (4) 6 lát cắt thời gian $S_1,\dots,S_6$, kết thúc lần lượt ở tuần 2, 4, 8, 12, 16 và 20; và (5) biến đích \emph{at\_risk}. Mỗi lát cắt có 4 nút: kết quả đánh giá (chưa có, bỏ nộp, $<40$, 40--55, 55--70, $\ge 70$), tính kỷ luật nộp bài (chưa có, đúng hạn, trễ, bỏ nộp), mức truy cập LMS (không truy cập, hoặc thấp/trung bình/cao theo tam phân vị của số click khác 0) và trạng thái học tập tích lũy. Hai chuỗi Markov bậc 1 nối các lát cắt liên tiếp: $\textit{state}_{S_{k-1}}\!\rightarrow\!\textit{state}_{S_k}$ và $\textit{click}_{S_{k-1}}\!\rightarrow\!\textit{click}_{S_k}$.
 
+Mạng được xây dựng theo dạng \emph{trải phẳng} (wide-format): 6 lát cắt là các nút tường minh trong cùng một mạng tĩnh và được học đồng thời, nên mỗi lát cắt có tham số riêng. Đây không phải mạng chuyển tiếp hai lát cắt (2-TBN), trong đó tham số chuyển tiếp được dùng chung qua mọi thời điểm. Dạng trải phẳng giữ rõ ý nghĩa của từng lát cắt và cho phép cấu trúc khác nhau giữa đầu kỳ và cuối kỳ. Đổi lại, số lát cắt bị cố định và có nhiều tham số hơn cần ước lượng.
+
 Cấu trúc mạng được học bằng thuật toán leo đồi (hill climbing) với điểm BIC~\cite{schwarz1978bic}, số cha tối đa là 4. Ràng buộc thứ tự tầng cấm các cạnh đi từ tầng cao hơn, hoặc từ lát cắt sau, về tầng hay lát cắt trước. Phần xương sống theo tri thức miền nêu trên được đặt làm các cạnh bắt buộc. Bảng xác suất có điều kiện được ước lượng với tiên nghiệm BDeu (cỡ mẫu tương đương 15) để tránh xác suất bằng 0. Tại tuần $T$, chỉ các lát cắt đã quan sát được đến $T$ được đưa vào làm bằng chứng; các lát cắt tương lai được lấy biên bằng thuật toán khử biến (variable elimination). Nhờ đó, một mạng duy nhất phục vụ được mọi tuần.
 
 Để giải thích một dự đoán, với mỗi yếu tố quan sát được $e_i$ chúng tôi tính
@@ -125,7 +127,7 @@ Mô hình được huấn luyện bằng hàm mất mát entropy chéo nhị ph�
 Logistic Regression ($C=1$) và Random Forest~\cite{breiman2001rf} (200 cây, độ sâu 12), đều dùng trọng số lớp cân bằng, được huấn luyện riêng cho từng tuần trên đặc trưng tích lũy. Mô hình lai lấy trung bình có trọng số hai mô hình xác suất, $P_{\mathrm{hyb}} = a\,P_{\mathrm{DBN}} + (1-a)\,P_{\mathrm{LSTM}}$, với $a\in\{0;0{,}1;\dots;1\}$ được chọn cho từng tuần theo AUC-ROC trên tập Validation.
 
 \subsection{Quy trình đánh giá}
-Chúng tôi dùng kiểm định chéo 5-fold \emph{StratifiedGroupKFold} chia theo sinh viên, nên không sinh viên nào xuất hiện ở cả tập huấn luyện lẫn tập kiểm tra. Trong mỗi fold, 15\% sinh viên của tập huấn luyện được tách làm tập Validation dùng chung. Tập này được dùng để dừng sớm LSTM, chọn trọng số mô hình lai và chọn ngưỡng phân loại tối đa hóa F1 (lưới 0,20--0,80, bước 0,01) \emph{cho mọi mô hình}, để các so sánh về F1, Recall và Accuracy được công bằng. Chúng tôi báo cáo Accuracy, Precision, Recall, F1, AUC-ROC, AUC-PR, điểm Brier và sai số hiệu chỉnh kỳ vọng (ECE, 10 khoảng)~\cite{guo2017calibration} tại $T\in\{2,4,8,12,16,20\}$, kèm hiệu số theo từng fold. Kết quả học cấu trúc phụ thuộc thứ tự duyệt biến, nên mọi lần chạy đều cố định \texttt{PYTHONHASHSEED=0} để có thể lặp lại.
+Chúng tôi dùng kiểm định chéo 5-fold \emph{StratifiedGroupKFold} chia theo sinh viên, nên không sinh viên nào xuất hiện ở cả tập huấn luyện lẫn tập kiểm tra. Trong mỗi fold, 15\% sinh viên của tập huấn luyện được tách làm tập Validation dùng chung. Tập này được dùng để dừng sớm LSTM, chọn trọng số mô hình lai và chọn ngưỡng phân loại tối đa hóa F1 (lưới 0,20--0,80, bước 0,01) \emph{cho mọi mô hình}, để các so sánh về F1, Recall và Accuracy được công bằng. Chúng tôi báo cáo Accuracy, Precision, Recall, F1, AUC-ROC, AUC-PR, điểm Brier và sai số hiệu chỉnh kỳ vọng (ECE, 10 khoảng)~\cite{guo2017calibration} tại $T\in\{2,4,8,12,16,20\}$, kèm hiệu số theo từng fold. Các tuần mốc trùng với tuần kết thúc của các lát cắt DBN, nên DBN luôn được đánh giá trên lát cắt đầy đủ. Các tuần 1, 6 và 10, từng được dự kiến trong kế hoạch đồ án, rơi vào giữa một lát cắt nên không được dùng. LSTM vẫn cho xác suất ở mọi tuần từ 1 đến 20 và được DSS sử dụng ở mọi tuần. Chúng tôi dừng ở tuần 20, trước khi kỳ học ngắn nhất kết thúc, khi cảnh báo vẫn còn dẫn tới hành động được. Kết quả học cấu trúc phụ thuộc thứ tự duyệt biến, nên mọi lần chạy đều cố định \texttt{PYTHONHASHSEED=0} để có thể lặp lại.
 
 \section{Kết quả}
 \begin{table*}[t]
@@ -170,17 +172,23 @@ Tuần & Mô hình & Accuracy & Precision & Recall & F1 & AUC-ROC & AUC-PR & ECE
 
 Bảng~\ref{tab:main} trình bày kết quả chính tại ba tuần mốc, còn Hình~\ref{fig:curves} thể hiện toàn bộ đường cong trên $T\in\{2,4,8,12,16,20\}$. Mọi mô hình đều cải thiện đều đặn khi bằng chứng tích lũy dần: AUC-ROC tăng từ khoảng 0,71--0,76 ở tuần 2 lên 0,93--0,95 ở tuần 20.
 
-\subsection{H1: DBN so với LSTM ở các tuần đầu}
+\subsection{RQ1: Hiệu năng của DBN trên OULAD}
+DBN đạt AUC-ROC 0,708 tại $T=2$, 0,818 tại $T=8$, 0,907 tại $T=16$ và 0,931 tại $T=20$; F1 tăng từ 0,679 lên 0,856. Từ giữa kỳ trở đi, mức hiệu năng này chấp nhận được với một công cụ cảnh báo sớm, và tại $T\ge16$ DBN chỉ kém mô hình tốt nhất tối đa 0,018 AUC-ROC. Điểm yếu của DBN là các tuần đầu, khi mô hình này kém chính xác nhất và hiệu chỉnh kém nhất (Mục~\ref{sec:h1} và~\ref{sec:calib}). Tóm lại, thiết kế 5 tầng chuyển được sang OULAD, nhưng chủ yếu với vai trò công cụ giải thích chứ không phải mô hình dự báo chính xác nhất.
+
+\subsection{RQ2: Hiệu năng theo thời gian}
+Mức cải thiện lớn nhất diễn ra từ tuần 2 đến tuần 8, khi các bài đánh giá đầu tiên đến hạn; chẳng hạn AUC-ROC của LSTM tăng từ 0,756 lên 0,868. Khoảng cách giữa DBN và LSTM rộng nhất tại $T=4$--8 (khoảng 0,05 AUC-ROC) và thu hẹp còn 0,015 tại $T=20$. Ngược lại, LSTM, mô hình lai, Random Forest và Logistic Regression luôn chênh nhau dưới 0,01 AUC-ROC ở mọi tuần. Như vậy, thứ hạng của hai mô hình chính không đảo chiều theo thời gian; chỉ độ lớn của khoảng cách thay đổi.
+
+\subsection{H1: DBN so với LSTM ở các tuần đầu}\label{sec:h1}
 H1 \textbf{không được ủng hộ}. Tại $T=2$, DBN thấp hơn LSTM $0{,}048\pm0{,}014$ AUC-ROC và $0{,}019\pm0{,}004$ F1, trên cả 5 fold. Độ lệch chuẩn giữa các fold của DBN cũng lớn hơn ở 4/6 chỉ số. Recall cao hơn của DBN (0,854) đi kèm Precision và Accuracy thấp nhất, phản ánh ngưỡng cảnh báo rộng tay hơn chứ không phải khả năng phân biệt tốt hơn. Chúng tôi cho rằng khoảng cách này xuất phát từ hai lựa chọn thiết kế. Thứ nhất, việc rời rạc hóa click thành chỉ 4 mức làm mất thông tin. Thứ hai, bằng chứng đầu kỳ phải đi qua 5 nút click tương lai chưa quan sát mới tới được \emph{at\_risk}, trong khi 4 vị trí cha của nút này đã bị các cạnh bắt buộc chiếm hết, nên tín hiệu đầu kỳ bị pha loãng.
 
 \subsection{H2: LSTM từ tuần 4 trở đi}
 H2 \textbf{được ủng hộ}: LSTM vượt DBN cả về AUC-ROC lẫn F1 trên 5/5 fold ở mọi mốc $T\ge4$. Khoảng cách lớn nhất tại $T=4$--$8$ (+0,050--0,053 AUC-ROC) và thu hẹp còn +0,015 tại $T=20$. Tuy nhiên, lý do mà giả thuyết nêu ra, tức là học được chuỗi hành vi phức tạp, chỉ được ủng hộ rất yếu. LSTM vượt Random Forest (chỉ dùng đặc trưng tích lũy) ở 3--5/5 fold, nhưng luôn dưới 0,004 AUC-ROC, và F1 chỉ chênh trong khoảng $\pm0{,}005$. Có hai cách giải thích phù hợp: 11/18 kênh đầu vào của LSTM vốn đã là thống kê tích lũy, và chuỗi bài đánh giá rất thưa, trung bình chỉ 4,4 bài đến hạn tính đến tuần 20.
 
-\subsection{Độ hiệu chỉnh xác suất}
+\subsection{Độ hiệu chỉnh xác suất}\label{sec:calib}
 Vì DSS chuyển xác suất thành mức rủi ro, độ hiệu chỉnh rất quan trọng. LSTM và mô hình lai giữ ECE dưới 0,023 ở mọi tuần, với điểm Brier thấp nhất hoặc gần thấp nhất. DBN lệch nhiều ở nửa đầu khóa học (ECE 0,038--0,062 tại $T=2$--12), phù hợp với việc phân phối hậu nghiệm bị kéo về tiên nghiệm khi bằng chứng còn ít. Tuy vậy, DBN lại là mô hình hiệu chỉnh tốt nhất tại $T=16$--20. Ngưỡng tối ưu thấp hơn 0,5 ở đầu kỳ (0,34--0,42 tại $T=2$) và tăng lên 0,43--0,53 tại $T=20$.
 
-\subsection{RQ3: Mô hình lai}
-Trọng số DBN được chọn trên tập Validation chỉ 0--0,3, nên mô hình lai gần như trùng với LSTM. Mức cải thiện tối đa chỉ +0,001 AUC-ROC: nhất quán giữa các fold tại $T=2,16,20$ nhưng không có ý nghĩa thực tế. Thiết kế ban đầu đặt trọng số DBN 0,6 khi $T\le2$, điều mà dữ liệu không ủng hộ, nên hệ thống triển khai đọc trọng số đã chọn trên tập Validation thay cho trọng số cố định.
+\subsection{RQ3: Kết hợp hai mô hình}
+Kết hợp hai mô hình bằng trung bình có trọng số không làm tăng độ chính xác. Trọng số DBN được chọn trên tập Validation chỉ 0--0,3, nên mô hình lai gần như trùng với LSTM. Mức cải thiện tối đa chỉ +0,001 AUC-ROC: nhất quán giữa các fold tại $T=2,16,20$ nhưng không có ý nghĩa thực tế. Thiết kế ban đầu đặt trọng số DBN 0,6 khi $T\le2$, điều mà dữ liệu không ủng hộ, nên hệ thống triển khai đọc trọng số đã chọn trên tập Validation thay cho trọng số cố định. Vì vậy, cách kết hợp hữu ích là phân vai: LSTM (hoặc mô hình lai) cung cấp xác suất và xu hướng rủi ro, còn DBN cung cấp lời giải thích (Mục~\ref{sec:h3}).
 
 \subsection{Tổng quát theo thời gian (2013$\rightarrow$2014)}
 \begin{table}[t]
@@ -204,7 +212,7 @@ $T$ & DBN & LSTM & Hybrid & RF & LR \\
 
 Kiểm định chéo trộn lẫn các kỳ học, trong khi hệ thống triển khai thực tế phải dùng các khóa cũ để dự đoán khóa mới. Vì vậy, chúng tôi huấn luyện trên 12.555 lượt đăng ký năm 2013 và kiểm tra trên 13.389 lượt năm 2014, loại môn CCC vì môn này chỉ có ở năm 2014 (Bảng~\ref{tab:temporal}). LSTM và mô hình lai giảm dưới 0,01 AUC-ROC tại $T=2$ và $T\ge12$. Mức giảm lớn nhất ở $T=4$--8 (khoảng 0,02--0,03 với LSTM, mô hình lai và RF). DBN gần như không đổi, thậm chí tăng tại $T=8$, cho thấy việc rời rạc hóa thô giúp mô hình ít bị ảnh hưởng khi phân phối dữ liệu thay đổi. Thứ hạng giữa các mô hình gần như được giữ nguyên. Đây là một lần chia duy nhất, với dữ liệu huấn luyện chỉ bằng khoảng một nửa so với kiểm định chéo, nên mức giảm là kết hợp của thay đổi theo thời gian và việc có ít dữ liệu học hơn.
 
-\subsection{H3: Khả năng giải thích}
+\subsection{H3: Khả năng giải thích}\label{sec:h3}
 \begin{table}[t]
 \caption{Giải thích của DBN cho một sinh viên (môn AAA, kỳ 2013J) tại $T=8$: $P(\textit{at\_risk})=0{,}909$, mức \emph{High}; kết quả thực tế \emph{Withdrawn}.}
 \label{tab:explain}
@@ -238,19 +246,21 @@ DSS cung cấp các endpoint REST (\texttt{/cohort/overview}, \texttt{/predict/d
 
 \section{Thảo luận và hạn chế}
 \begin{table}[t]
-\caption{Tổng kết kiểm chứng giả thuyết.}
+\caption{Tổng kết câu hỏi nghiên cứu và giả thuyết.}
 \label{tab:hyp}
 \centering
 \footnotesize
 \begin{tabular}{p{0.38\columnwidth} p{0.16\columnwidth} p{0.30\columnwidth}}
 \toprule
-Giả thuyết & Kết luận & Căn cứ chính \\
+Câu hỏi / giả thuyết & Kết luận & Căn cứ chính \\
 \midrule
+RQ1: DBN chấp nhận được trên OULAD & Từ giữa kỳ & AUC-ROC 0,708 ($T{=}2$) đến 0,931 ($T{=}20$) \\
+RQ2: thay đổi theo $T$ & Khoảng cách thu hẹp & DBN$-$LSTM: $-0{,}05$ tại $T{=}4$--8, $-0{,}015$ tại $T{=}20$ \\
 H1: DBN $\ge$ LSTM khi $T\le2$ & Không ủng hộ & AUC-ROC và F1 của DBN thấp hơn ở 5/5 fold \\
 H2: LSTM $>$ DBN khi $T\ge4$ & Ủng hộ & 5/5 fold ở mọi $T\ge4$ \\
 \quad lý do: học chuỗi & Rất yếu & LSTM $-$ RF $<0{,}004$ AUC-ROC \\
 H3: DBN giải thích yếu tố & Ủng hộ (định tính) & $\Delta P$ theo từng sinh viên \\
-RQ3: Hybrid $>$ từng mô hình & Ngang LSTM & trọng số DBN 0--0,3 \\
+RQ3: kết hợp trong DSS & Theo vai trò, không theo trung bình & Hybrid $\approx$ LSTM; DBN giải thích \\
 \bottomrule
 \end{tabular}
 \end{table}

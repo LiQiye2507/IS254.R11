@@ -40,12 +40,18 @@
 \end{itemize}
 \end{frame}
 
-\begin{frame}{Giả thuyết nghiên cứu}
+\begin{frame}{Câu hỏi nghiên cứu và giả thuyết}
+\textbf{Câu hỏi nghiên cứu}
+\begin{itemize}
+\item \textbf{RQ1}: DBN 5 tầng có đạt hiệu năng chấp nhận được trên OULAD (dữ liệu công khai, cấu trúc biến khác dữ liệu nội bộ)?
+\item \textbf{RQ2}: Hiệu năng của DBN và LSTM thay đổi thế nào theo tuần dự báo $T$?
+\item \textbf{RQ3}: Có thể kết hợp hai mô hình trong một DSS (LSTM dự đoán, DBN giải thích) không?
+\end{itemize}
+\textbf{Giả thuyết}
 \begin{itemize}
 \item \textbf{H1}: Ở các tuần đầu ($T\le2$), DBN chính xác ít nhất bằng và ổn định hơn LSTM.
 \item \textbf{H2}: Từ $T\ge4$, LSTM có F1 và AUC-ROC cao hơn DBN.
 \item \textbf{H3}: DBN giải thích được ảnh hưởng của từng yếu tố.
-\item \textbf{RQ3}: Mô hình lai DBN + LSTM có tốt hơn từng mô hình riêng lẻ không?
 \end{itemize}
 \end{frame}
 
@@ -106,6 +112,7 @@
 \end{column}
 \begin{column}{0.42\textwidth}
 \begin{itemize}
+\item Dạng \textbf{trải phẳng} (wide-format): 6 lát cắt là nút riêng trong một mạng, mỗi lát cắt có tham số riêng; không phải 2-TBN dùng chung tham số.
 \item Học cấu trúc: Hill Climbing + BIC, ràng buộc thứ tự tầng.
 \item Suy luận: Variable Elimination, chỉ đưa vào bằng chứng đến tuần $T$.
 \item Giải thích:
@@ -125,6 +132,7 @@
 \item \textbf{Đối chứng}: Logistic Regression, Random Forest trên đặc trưng tích lũy, huấn luyện riêng cho từng tuần.
 \item \textbf{Hybrid}: $P = a\,P_{\mathrm{DBN}} + (1-a)\,P_{\mathrm{LSTM}}$, chọn $a$ trên tập Validation.
 \item \textbf{Đánh giá}: 5-fold StratifiedGroupKFold theo sinh viên; mọi mô hình chọn ngưỡng F1 trên \textbf{cùng một tập Validation}.
+\item \textbf{Tuần mốc} $T\in\{2,4,8,12,16,20\}$ trùng với tuần kết thúc lát cắt DBN; LSTM vẫn dự báo ở mọi tuần 1--20.
 \end{itemize}
 \end{frame}
 
@@ -164,15 +172,18 @@ Logistic Reg. & \textbf{.758} & .863 & .917 & .699 & .771 & .828 \\
 
 \begin{frame}{Kiểm chứng giả thuyết}
 \centering
-\begin{tabular}{p{0.32\textwidth} p{0.18\textwidth} p{0.38\textwidth}}
+\small
+\begin{tabular}{p{0.32\textwidth} p{0.2\textwidth} p{0.38\textwidth}}
 \toprule
-Giả thuyết & Kết luận & Căn cứ \\
+Câu hỏi / giả thuyết & Kết luận & Căn cứ \\
 \midrule
+RQ1: DBN chấp nhận được trên OULAD & Từ giữa kỳ & AUC-ROC 0,708 ($T{=}2$) đến 0,931 ($T{=}20$) \\
+RQ2: thay đổi theo $T$ & Khoảng cách thu hẹp & DBN kém LSTM 0,05 tại $T{=}4$--8, còn 0,015 tại $T{=}20$ \\
 H1: DBN $\ge$ LSTM khi $T\le2$ & \textcolor{red}{Không ủng hộ} & DBN thấp hơn 0,048 AUC-ROC, 5/5 fold \\
 H2: LSTM $>$ DBN khi $T\ge4$ & \textcolor{green!50!black}{Ủng hộ} & 5/5 fold ở mọi mốc tuần \\
 \quad lý do: học chuỗi & Rất yếu & LSTM chỉ hơn RF $<0{,}004$ AUC-ROC \\
 H3: DBN giải thích yếu tố & \textcolor{green!50!black}{Ủng hộ} (định tính) & $\Delta P$ theo từng sinh viên \\
-RQ3: Hybrid tốt hơn & Ngang LSTM & trọng số DBN chỉ 0--0,3 \\
+RQ3: kết hợp trong DSS & Theo vai trò & Hybrid ngang LSTM (trọng số DBN 0--0,3); DBN dùng để giải thích \\
 \bottomrule
 \end{tabular}
 \end{frame}
@@ -248,6 +259,19 @@ Nhóm tuổi 35--55 & +0,6\% \\
 \vfill
 \centering
 Mã nguồn: \url{https://github.com/LiQiye2507/IS254.R11}
+\end{frame}
+
+\begin{frame}{Phân công thực hiện}
+\centering
+\begin{tabular}{p{0.2\textwidth} p{0.68\textwidth}}
+\toprule
+Thành viên & Phụ trách chính \\
+\midrule
+Bạch Hồ Bắc & Data pipeline và đặc trưng theo tuần; mô hình DBN; phần phương pháp luận trong báo cáo \\
+Đặng Công An & Mô hình LSTM và mô hình đối chứng; FastAPI, Docker, Dashboard \\
+Cả nhóm & Thiết kế thực nghiệm, benchmark và phân tích kết quả; báo cáo, slide, demo; review chéo mã nguồn \\
+\bottomrule
+\end{tabular}
 \end{frame}
 
 \begin{frame}
