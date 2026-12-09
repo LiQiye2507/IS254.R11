@@ -33,7 +33,7 @@ Ho Chi Minh City, Vietnam \\
 \maketitle
 
 \begin{abstract}
-Identifying students who are likely to fail or withdraw only after mid-term grades are released leaves academic advisors little time to intervene. We build a week-by-week early-warning decision support system (DSS) on the Open University Learning Analytics Dataset (OULAD) and compare two families of models under a leakage-free protocol: a five-tier Dynamic Bayesian Network (DBN) that reasons with incomplete early-semester evidence and explains each prediction, and a masked many-to-many LSTM that produces a risk probability for every week from 1 to 20. Random Forest and Logistic Regression trained on cumulative snapshot features serve as baselines. On 29,915 enrollments evaluated with student-grouped 5-fold cross-validation, the LSTM reaches an AUC-ROC of 0.756, 0.868 and 0.925 at weeks 2, 8 and 16, with an expected calibration error below 0.02 at every checkpoint, whereas the DBN trails it by 0.015--0.053 AUC-ROC on every fold. The LSTM's margin over the baselines, however, is below 0.004 AUC-ROC, and a DBN+LSTM hybrid matches the LSTM. A train-on-2013, test-on-2014 experiment shows that model rankings largely hold across academic years. We therefore justify the design of the DSS by calibration, a single model for all weeks, and the DBN's per-student explanations rather than by accuracy. The system is served through a FastAPI inference service and a Streamlit dashboard that sorts students into three risk tiers with suggested interventions.
+Identifying students who are likely to fail or withdraw only after mid-term grades are released leaves academic advisors little time to intervene. We build a week-by-week early-warning decision support system (DSS) on the Open University Learning Analytics Dataset (OULAD) and compare two families of models under a leakage-free protocol: a five-tier Dynamic Bayesian Network (DBN) that reasons with incomplete early-semester evidence and explains each prediction, and a masked many-to-many LSTM that produces a risk probability for every week from 1 to 20. Random Forest and Logistic Regression trained on cumulative snapshot features serve as baselines. On 29,915 enrollments evaluated with student-grouped 5-fold cross-validation, the LSTM reaches an AUC-ROC of 0.756, 0.868 and 0.925 at weeks 2, 8 and 16, with an expected calibration error below 0.02 at every checkpoint, whereas the DBN trails it by 0.015--0.053 AUC-ROC on every fold. The LSTM's margin over the baselines, however, is below 0.004 AUC-ROC, and a DBN+LSTM hybrid matches the LSTM. A train-on-2013, test-on-2014 experiment shows that model rankings largely hold across academic years. We therefore justify the design of the DSS by calibration, a single model for all weeks, and the DBN's per-student explanations rather than by accuracy. The system is served through a FastAPI inference service and a Streamlit dashboard that sorts students into three risk tiers, with cut-offs tuned on validation data, and suggests interventions.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -51,7 +51,7 @@ This paper makes the following contributions:
 \item A five-tier DBN with six temporal slices, learned under tier-ordering constraints, that returns a per-factor explanation $\Delta P$ for each student.
 \item A masked many-to-many LSTM that outputs a calibrated risk probability for every week with a single model.
 \item A controlled comparison against Random Forest and Logistic Regression, with a shared validation set for threshold tuning, paired per-fold differences, calibration metrics and a cross-year (2013$\rightarrow$2014) evaluation.
-\item A deployed DSS (FastAPI + Streamlit) that turns predictions into prioritized lists, risk tiers and suggested interventions.
+\item A deployed DSS (FastAPI + Streamlit) that turns predictions into prioritized lists, week-specific risk tiers tuned on validation data, and suggested interventions.
 \end{itemize}
 
 We address three research questions. \textbf{RQ1}: does the five-tier DBN reach acceptable predictive performance on OULAD, a public dataset whose variables differ from those of institutional data? \textbf{RQ2}: how does the performance of the DBN and the LSTM change with the prediction week $T$? \textbf{RQ3}: can the two models be combined in one DSS, with the LSTM predicting and the DBN explaining, and does a DBN+LSTM hybrid beat either model alone? Before the experiments we also stated three hypotheses. \textbf{H1}: in the earliest weeks ($T\le 2$), the DBN is at least as accurate and more stable than the LSTM. \textbf{H2}: from $T\ge 4$, the LSTM outperforms the DBN in F1 and AUC-ROC. \textbf{H3}: the DBN provides interpretable factor-level explanations.
@@ -231,7 +231,33 @@ Deprivation (IMD) group & 60--100\% & +0.2\% \\
 H3 is \textbf{supported qualitatively}. Table~\ref{tab:explain} shows an example: four weeks with no VLE activity raise the risk most, while module AAA, which has the lowest at-risk rate of the seven modules (29\%), lowers it. $\Delta P$ is a model-based attribution, not an interventional causal effect. It depends on which other evidence is present, so correlated factors can mask each other.
 
 \section{Decision Support System}
-The DSS exposes REST endpoints (\texttt{/cohort/overview}, \texttt{/predict/dbn}, \texttt{/predict/lstm}, \texttt{/predict/hybrid}) through FastAPI and a Streamlit dashboard for advisors, both packaged with Docker Compose. Probabilities are mapped to three tiers: \emph{Low} ($<0.30$), \emph{Medium} (0.30--0.60) and \emph{High} ($\ge0.60$). The dashboard has four modules: (i) a cohort overview of the tier distribution by module at the selected week; (ii) a prioritized intervention list; (iii) a student diagnosis page with the weekly risk trajectory, the DBN $\Delta P$ explanation and rule-based intervention suggestions; and (iv) the benchmark results. Because the LSTM produces a probability for every week, the advisor sees a risk trend rather than isolated snapshots.
+The DSS exposes REST endpoints (\texttt{/cohort/overview}, \texttt{/predict/dbn}, \texttt{/predict/lstm}, \texttt{/predict/hybrid}) through FastAPI and a Streamlit dashboard for advisors, both packaged with Docker Compose. Probabilities are mapped to three tiers, \emph{Low}, \emph{Medium} and \emph{High}. The project plan started from fixed cut-offs of 0.30 and 0.60. Instead, we select the cut-offs on the validation set of each fold, separately for each week and each prediction source, using two operational criteria. The Low/Medium cut-off is the highest value at which the Medium and High tiers still contain at least 90\% of at-risk students, so the Low tier misses at most 10\%. The Medium/High cut-off is the lowest value at which at least 80\% of the students in the High tier are truly at risk, so an advisor who contacts the High tier first wastes few calls.
+
+\begin{table}[t]
+\caption{Risk tiers of the hybrid model on the test folds (mean of 5 folds): fixed versus validation-tuned cut-offs. Flagged: share of at-risk students in Medium or High; Prec.~H: share of at-risk students within High; Rec.~H: share of at-risk students placed in High; Med.: share of all students in Medium.}
+\label{tab:tiers}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{c l c c c c c}
+\toprule
+$T$ & Cut-offs & Low/High & Flagged & Prec.~H & Rec.~H & Med. \\
+\midrule
+\multirow{2}{*}{2}  & fixed & .30/.60 & 91.2\% & 76.6\% & 48.4\% & 48.4\% \\
+                    & tuned & .31/.65 & 90.6\% & 80.1\% & 40.4\% & 53.3\% \\
+\midrule
+\multirow{2}{*}{8}  & fixed & .30/.60 & 86.6\% & 89.0\% & 62.5\% & 26.7\% \\
+                    & tuned & .26/.44 & 90.1\% & 79.4\% & 75.3\% & 20.7\% \\
+\midrule
+\multirow{2}{*}{16} & fixed & .30/.60 & 87.9\% & 93.5\% & 73.2\% & 16.2\% \\
+                    & tuned & .26/.31 & 90.2\% & 79.7\% & 87.4\% & 4.9\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:tiers} shows that the tuned cut-offs meet both targets on unseen test data at every week (90\% flagged, about 80\% precision in High), with fold-to-fold variation of at most 0.04, whereas the fixed cut-offs drift. At $T=2$ the fixed High tier is only 76.6\% precise, and at $T=8$--16 the fixed Low tier misses 12--14\% of at-risk students while placing fewer of them in High. The same holds for the LSTM and the DBN; for the DBN at $T=2$, the fixed cut-offs put 72\% of students in Medium and only 4.5\% in Low. Late in the course the two tuned cut-offs converge (0.26/0.31 at $T=16$), and for the hybrid and the LSTM the Medium tier shrinks below 5\% of students from $T=16$. We keep this behavior rather than forcing a minimum gap: Medium represents model uncertainty, which largely disappears once assessments have accumulated. The deployed DSS uses the cut-offs selected on the validation set of the fold whose models it serves, and advisors can still override them manually.
+
+The dashboard has four modules: (i) a cohort overview of the tier distribution by module at the selected week; (ii) a prioritized intervention list; (iii) a student diagnosis page with the weekly risk trajectory, the DBN $\Delta P$ explanation and rule-based intervention suggestions; and (iv) the benchmark results. Because the LSTM produces a probability for every week, the advisor sees a risk trend rather than isolated snapshots.
 
 % Optional: add a dashboard screenshot as figures/dashboard.png and uncomment.
 % \begin{figure}[t]
@@ -262,7 +288,7 @@ RQ3: combine in a DSS & By role, not by averaging & hybrid $\approx$ LSTM; DBN e
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:hyp} summarizes the findings. Our results suggest that on OULAD, strong cumulative features carry most of the predictive signal. The choice of the LSTM as the main predictor is therefore justified by operational benefits rather than by accuracy: one model for all weeks, a risk trajectory per student, and good calibration. The DBN contributes explanations, not accuracy. Several limitations apply. Five folds give consistent evidence but are not a formal statistical test, so differences below 0.005 AUC-ROC should be treated as ties. The DBN's click tercile cut-points were computed on the full sample; they do not use labels, but should be recomputed per training fold. Each model uses one fixed hyperparameter setting. The explanations have not been evaluated with real advisors.
+Table~\ref{tab:hyp} summarizes the findings. Our results suggest that on OULAD, strong cumulative features carry most of the predictive signal. The choice of the LSTM as the main predictor is therefore justified by operational benefits rather than by accuracy: one model for all weeks, a risk trajectory per student, and good calibration. The DBN contributes explanations, not accuracy. Several limitations apply. Five folds give consistent evidence but are not a formal statistical test, so differences below 0.005 AUC-ROC should be treated as ties. The DBN's click tercile cut-points were computed on the full sample; they do not use labels, but should be recomputed per training fold. Each model uses one fixed hyperparameter setting. The explanations have not been evaluated with real advisors. Finally, the risk tiers ignore advisor capacity: at $T=16$ about 53\% of enrollments fall in the High tier, mirroring the 49\% at-risk rate. The watchlist is sorted by probability, but a capacity-constrained High tier (e.g., a top-$k$ list) would be more practical.
 
 \section{Conclusion}
 We presented a leakage-free, week-by-week early-warning DSS on OULAD that combines a five-tier DBN and a masked LSTM. The LSTM is well calibrated from week 2 and generalizes across academic years, but it performs on par with strong tabular baselines. The DBN is less accurate, especially early, yet provides per-student explanations that advisors can act on. Future work includes finer discretization and a 2-TBN structure for the DBN, per-fold discretization, formal significance testing, and a user study with academic advisors. Code and results are available at \url{https://github.com/LiQiye2507/IS254.R11}.

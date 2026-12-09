@@ -77,20 +77,23 @@ def cohort_overview(
     code_module: str = Query(default="ALL"),
     code_presentation: str = Query(default="ALL"),
     model_source: str = Query(default="hybrid", pattern="^(hybrid|lstm|dbn)$"),
-    low_th: float = Query(default=0.30, ge=0.05, le=0.50),
-    high_th: float = Query(default=0.60, ge=0.40, le=0.95),
+    low_th: float | None = Query(default=None, ge=0.05, le=0.50),
+    high_th: float | None = Query(default=None, ge=0.40, le=0.95),
     top_limit: int = Query(default=200, ge=10, le=1000),
 ):
     engine = DSSInferenceEngine.get_instance()
-    return engine.get_cohort_overview(
-        week_t=week_t,
-        code_module=code_module,
-        code_presentation=code_presentation,
-        model_source=model_source,
-        low_th=low_th,
-        high_th=high_th,
-        top_limit=top_limit,
-    )
+    try:
+        return engine.get_cohort_overview(
+            week_t=week_t,
+            code_module=code_module,
+            code_presentation=code_presentation,
+            model_source=model_source,
+            low_th=low_th,
+            high_th=high_th,
+            top_limit=top_limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/predict/dbn", response_model=DBNPredictResponse)
@@ -107,6 +110,8 @@ def predict_dbn_endpoint(req: StudentPredictRequest):
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/predict/lstm", response_model=LSTMPredictResponse)
@@ -123,6 +128,8 @@ def predict_lstm_endpoint(req: StudentPredictRequest):
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.post("/predict/hybrid", response_model=HybridDSSResponse)
@@ -139,6 +146,8 @@ def predict_hybrid_endpoint(req: StudentPredictRequest):
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 if __name__ == "__main__":

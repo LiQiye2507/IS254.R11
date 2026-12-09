@@ -227,7 +227,7 @@ Nhóm tuổi 35--55 & +0,6\% \\
 \begin{frame}{Hệ hỗ trợ ra quyết định}
 \begin{itemize}
 \item FastAPI: \texttt{/cohort/overview}, \texttt{/predict/dbn}, \texttt{/predict/lstm}, \texttt{/predict/hybrid}.
-\item Ba mức rủi ro: \textbf{Low} ($<0{,}30$), \textbf{Medium} (0,30--0,60), \textbf{High} ($\ge0{,}60$).
+\item Ba mức rủi ro \textbf{Low / Medium / High}, ngưỡng \textbf{hiệu chỉnh trên tập Validation} theo từng tuần; cố vấn vẫn có thể tự chỉnh.
 \item Dashboard Streamlit có 4 phân hệ:
   \begin{enumerate}
   \item Tổng quan phân bố rủi ro theo môn
@@ -237,6 +237,33 @@ Nhóm tuổi 35--55 & +0,6\% \\
   \end{enumerate}
 \item Đóng gói bằng Docker Compose.
 \end{itemize}
+\end{frame}
+
+\begin{frame}{Hiệu chỉnh ngưỡng 3 mức rủi ro}
+\begin{itemize}
+\item \textbf{Ngưỡng Low}: nhóm Medium + High bắt được $\ge$ 90\% sinh viên At-risk.
+\item \textbf{Ngưỡng High}: $\ge$ 80\% sinh viên trong nhóm High là At-risk thật.
+\end{itemize}
+\centering
+\small
+\begin{tabular}{c l c c c c}
+\toprule
+$T$ & Ngưỡng & Low/High & Được cảnh báo & Đúng trong High & Medium \\
+\midrule
+2  & cố định    & 0,30/0,60 & 91,2\% & \textcolor{red}{76,6\%} & 48,4\% \\
+   & hiệu chỉnh & 0,31/0,65 & 90,6\% & 80,1\% & 53,3\% \\
+\midrule
+8  & cố định    & 0,30/0,60 & \textcolor{red}{86,6\%} & 89,0\% & 26,7\% \\
+   & hiệu chỉnh & 0,26/0,44 & 90,1\% & 79,4\% & 20,7\% \\
+\midrule
+16 & cố định    & 0,30/0,60 & \textcolor{red}{87,9\%} & 93,5\% & 16,2\% \\
+   & hiệu chỉnh & 0,26/0,31 & 90,2\% & 79,7\% & 4,9\% \\
+\bottomrule
+\end{tabular}
+
+\vspace{2mm}
+\raggedright
+\footnotesize Mô hình lai, tập Test, trung bình 5 fold. Cuối kỳ nhóm Medium gần như biến mất vì mô hình đã chắc chắn.
 \end{frame}
 
 \begin{frame}{Demo}
@@ -253,7 +280,7 @@ Nhóm tuổi 35--55 & +0,6\% \\
 \item LSTM: hiệu chỉnh tốt từ tuần 2, tổng quát được giữa các năm, nhưng \textbf{chỉ ngang} các mô hình đối chứng.
 \item Lý do chọn LSTM là \textbf{lợi ích vận hành}: một mô hình cho mọi tuần, có đường xu hướng rủi ro, xác suất đáng tin cậy.
 \item DBN: kém chính xác hơn nhưng \textbf{giải thích được} từng sinh viên.
-\item Hạn chế: chưa kiểm định thống kê chính thức; ngưỡng click của DBN tính trên toàn bộ mẫu; chưa đánh giá với cố vấn thực tế.
+\item Hạn chế: chưa kiểm định thống kê chính thức; ngưỡng click của DBN tính trên toàn bộ mẫu; chưa đánh giá với cố vấn thực tế; nhóm High chưa giới hạn theo năng lực cố vấn.
 \item Hướng phát triển: rời rạc hóa chi tiết hơn, cấu trúc 2-TBN, nghiên cứu người dùng với cố vấn học tập.
 \end{itemize}
 \vfill

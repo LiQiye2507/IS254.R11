@@ -45,7 +45,14 @@ from temporal_builder import (
 from baseline import fit_and_predict_baseline
 from dbn_model import FiveTierDBNClassifier
 from lstm_model import MaskedLSTMTrainer
-from metrics import compute_all_metrics, tune_f1_threshold
+from metrics import (
+    TIER_MIN_PRECISION,
+    TIER_MIN_RECALL,
+    compute_all_metrics,
+    tier_metrics,
+    tune_f1_threshold,
+    tune_risk_tiers,
+)
 
 
 MODEL_ORDER = ['DBN', 'LSTM', 'Hybrid', 'Baseline_RF', 'Baseline_LR']
@@ -57,6 +64,8 @@ DISPLAY_NAME = {
     'Baseline_LR': 'Đối chứng (LR)',
 }
 HYBRID_DBN_WEIGHTS = np.round(np.linspace(0.0, 1.0, 11), 2)
+TIER_SOURCES = ['Hybrid', 'LSTM', 'DBN']  # các nguồn dự báo mà DSS cho cố vấn chọn
+FIXED_TIERS = (0.30, 0.60)                # ngưỡng khởi đầu trong đề cương
 
 
 def _prepare_data() -> dict:
@@ -162,7 +171,19 @@ def train_and_evaluate(data: dict, tr_idx: np.ndarray, te_idx: np.ndarray, seed:
             records.append({'week': w, 'model': name, 'threshold': th,
                             **compute_all_metrics(y_test, test_probs[name][w], threshold=th)})
 
-    trained = {'dbn': dbn_clf, 'lstm': lstm_trainer, 'dbn_test_df': dbn_test_df}
+    # Ngưỡng 3 mức rủi ro cho các nguồn dự báo của DSS: chọn trên Validation, so với ngưỡng cố định 0.3 / 0.6
+    tier_thresholds, tier_records = {}, []
+    for name in TIER_SOURCES:
+        tier_thresholds[name] = {}
+        for w in EVAL_WEEKS:
+            low, high = tune_risk_tiers(y_val, val_probs[name][w])
+            tier_thresholds[name][w] = [low, high]
+            for scheme, (lo, hi) in [('calibrated', (low, high)), ('fixed', FIXED_TIERS)]:
+                tier_records.append({'week': w, 'model': name, 'scheme': scheme, 'low_th': lo, 'high_th': hi,
+                                     **tier_metrics(y_test, test_probs[name][w], lo, hi)})
+
+    trained = {'dbn': dbn_clf, 'lstm': lstm_trainer, 'dbn_test_df': dbn_test_df,
+               'tier_thresholds': tier_thresholds, 'tier_records': tier_records}
     return records, weights, trained
 
 
@@ -179,7 +200,7 @@ def run_benchmark(n_splits: int = 5, max_folds_to_run: int | None = None, save_a
     # 2. Thiết lập StratifiedGroupKFold theo id_student
     sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=42)
 
-    fold_records = []
+    fold_records, tier_records = [], []
     hybrid_weights = {}  # fold -> {week: trọng số DBN}
     saved_sample_explanation = None
     models_dir = os.path.join(STAGE_DIR, 'models')
@@ -201,6 +222,7 @@ def run_benchmark(n_splits: int = 5, max_folds_to_run: int | None = None, save_a
         print(f"\n--- Fold {fold_idx}/{n_splits} (Train: {len(tr_idx):,} | Test: {len(te_idx):,} | Overlap SV: 0) ---")
         records, hybrid_weights[fold_idx], trained = train_and_evaluate(data, tr_idx, te_idx, seed=42 + fold_idx)
         fold_records.extend({'fold': fold_idx, **r} for r in records)
+        tier_records.extend({'fold': fold_idx, **r} for r in trained['tier_records'])
         dbn_clf, lstm_trainer, dbn_test_df = trained['dbn'], trained['lstm'], trained['dbn_test_df']
         print(f"  => Tổng thời gian Fold {fold_idx}: {time.time() - t_fold:.2f}s")
 
@@ -223,6 +245,9 @@ def run_benchmark(n_splits: int = 5, max_folds_to_run: int | None = None, save_a
             )
             with open(os.path.join(models_dir, 'hybrid_weights.json'), 'w', encoding='utf-8') as f:
                 json.dump(hybrid_weights[1], f, indent=2)
+            # Ngưỡng 3 mức chọn trên Validation của cùng fold với mô hình được lưu
+            with open(os.path.join(models_dir, 'risk_tiers.json'), 'w', encoding='utf-8') as f:
+                json.dump(trained['tier_thresholds'], f, indent=2)
 
             # Chọn 1 sinh viên có nguy cơ cao thực tế ở T=8 để minh họa giải thích nhân quả DBN (H3)
             p8 = dbn_clf.predict_proba_at_week(dbn_test_df, 8)
@@ -264,6 +289,9 @@ def run_benchmark(n_splits: int = 5, max_folds_to_run: int | None = None, save_a
             df_summary, df_folds, saved_sample_explanation, n_folds_actual=df_folds['fold'].nunique(),
             enrollments=enrollments, hybrid_weights=hybrid_weights,
         )
+        df_tiers = pd.DataFrame(tier_records)
+        df_tiers.to_csv(os.path.join(STAGE_DIR, 'results', 'risk_tiers_folds.csv'), index=False)
+        _write_tier_report(df_tiers)
 
     print("\n" + "=" * 78)
     print("📊 BẢNG TỔNG HỢP KẾT QUẢ THỰC NGHIỆM (TRUNG BÌNH ± ĐỘ LỆCH CHUẨN)")
@@ -418,6 +446,36 @@ def _write_markdown_report(df_summary: pd.DataFrame, df_folds: pd.DataFrame, sam
             )
 
     with open(report_path, 'w', encoding='utf-8') as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def _write_tier_report(df_tiers: pd.DataFrame):
+    """reports/risk_tiers.md: ngưỡng 3 mức chọn trên Validation so với ngưỡng cố định 0.3 / 0.6 (trên tập Test)."""
+    pct = lambda g, c: f"{g[c].mean() * 100:.1f}%"
+    lines = [
+        "# Hiệu chỉnh ngưỡng 3 mức rủi ro (Low / Medium / High)",
+        "",
+        "> **Cách chọn (trên tập Validation của từng fold, riêng từng tuần và từng nguồn dự báo):**",
+        f"> - Ngưỡng Low/Medium: cao nhất mà nhóm Medium + High vẫn chứa >= {TIER_MIN_RECALL:.0%} sinh viên At-risk.",
+        f"> - Ngưỡng Medium/High: thấp nhất mà >= {TIER_MIN_PRECISION:.0%} sinh viên trong nhóm High là At-risk thật.",
+        ">",
+        "> Số liệu dưới đây đo trên tập **Test**, trung bình 5 fold. *Bắt được* = tỷ lệ sinh viên At-risk nằm ở "
+        "Medium hoặc High; *Đúng trong High* = tỷ lệ At-risk thật trong nhóm High.",
+        "",
+        "| Nguồn | Tuần | Cách chia | Ngưỡng Low | Ngưỡng High | % Low | % Medium | % High "
+        "| At-risk trong Low | Bắt được | Đúng trong High | At-risk vào High |",
+        "| :-- | :-: | :-- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |",
+    ]
+    scheme_vn = {'calibrated': 'Hiệu chỉnh', 'fixed': 'Cố định'}
+    for (model, w, scheme), g in df_tiers.groupby(['model', 'week', 'scheme'], sort=False):
+        lines.append(
+            f"| {DISPLAY_NAME[model]} | {w} | {scheme_vn[scheme]} "
+            f"| {g['low_th'].mean():.2f} ± {g['low_th'].std(ddof=1):.2f} | {g['high_th'].mean():.2f} ± {g['high_th'].std(ddof=1):.2f} "
+            f"| {pct(g, 'share_low')} | {pct(g, 'share_medium')} | {pct(g, 'share_high')} "
+            f"| {pct(g, 'risk_rate_low')} | {pct(g, 'recall_flagged')} | {pct(g, 'risk_rate_high')} | {pct(g, 'recall_high')} |"
+        )
+    lines += ["", "Ngưỡng DSS đang dùng: `models/risk_tiers.json` (chọn trên Validation của fold 1, cùng fold với mô hình đã lưu)."]
+    with open(os.path.join(STAGE_DIR, 'reports', 'risk_tiers.md'), 'w', encoding='utf-8') as f:
         f.write("\n".join(lines) + "\n")
 
 

@@ -11,8 +11,9 @@ class StudentPredictRequest(BaseModel):
     code_module: str = Field(..., description="Mã môn học (AAA..GGG)", examples=["AAA"])
     code_presentation: str = Field(..., description="Mã học kỳ (2013B, 2013J, 2014B, 2014J)", examples=["2013J"])
     week_t: int = Field(default=8, ge=1, le=20, description="Tuần dự đoán cảnh báo sớm T (1..20)")
-    low_threshold: float = Field(default=0.30, ge=0.05, le=0.50)
-    high_threshold: float = Field(default=0.60, ge=0.40, le=0.95)
+    # Bỏ trống: dùng ngưỡng hiệu chỉnh trên Validation (models/risk_tiers.json)
+    low_threshold: Optional[float] = Field(default=None, ge=0.05, le=0.50)
+    high_threshold: Optional[float] = Field(default=None, ge=0.40, le=0.95)
 
 
 class CausalFactorImpact(BaseModel):
@@ -69,6 +70,8 @@ class HybridDSSResponse(BaseModel):
     prob_lstm: float
     prob_dbn: float
     risk_level: str
+    low_threshold: float
+    high_threshold: float
     student_profile: dict
     weekly_trend: List[WeeklyTrendPoint]
     dbn_explanations: List[CausalFactorImpact]

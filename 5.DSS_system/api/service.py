@@ -65,6 +65,9 @@ def dbn_effective_week(week_t: int) -> int:
     return max([1] + [w for w in (2, 4, 8, 12, 16, 20) if w <= week_t])
 
 
+FIXED_TIERS = (0.30, 0.60)  # ngưỡng khởi đầu của đề cương
+
+
 def classify_risk_tier(prob: float, low_th: float = 0.30, high_th: float = 0.60) -> str:
     if prob < low_th:
         return "Low"
@@ -109,6 +112,16 @@ class DSSInferenceEngine:
         self.dbn_clf = joblib.load(dbn_path)
         with open(hybrid_path, encoding='utf-8') as f:
             self.hybrid_dbn_weight = {int(w): float(a) for w, a in json.load(f).items()}
+
+        # Ngưỡng 3 mức chọn trên Validation (benchmark.py); thiếu file thì dùng ngưỡng cố định của đề cương
+        tiers_path = os.path.join(models_dir, 'risk_tiers.json')
+        self.risk_tiers = {}
+        if os.path.exists(tiers_path):
+            with open(tiers_path, encoding='utf-8') as f:
+                self.risk_tiers = {
+                    src.lower(): {int(w): (float(lo), float(hi)) for w, (lo, hi) in by_week.items()}
+                    for src, by_week in json.load(f).items()
+                }
 
         # 3. Nạp mô hình Masked Many-to-Many LSTM & tính sẵn ma trận xác suất (N, 20) siêu tốc
         ckpt = torch.load(lstm_path, map_location='cpu', weights_only=False)
@@ -159,6 +172,16 @@ class DSSInferenceEngine:
         # Trọng số của mốc tuần đánh giá gần nhất <= T (T=1 dùng mốc T=2)
         return self.hybrid_dbn_weight[max([2] + [w for w in self.hybrid_dbn_weight if w <= week_t])]
 
+    def tier_thresholds(self, source: str, week_t: int, low_th: float | None = None, high_th: float | None = None) -> tuple[float, float]:
+        """Ngưỡng (Low, High) đang dùng: ngưỡng người dùng chọn, nếu không có thì ngưỡng hiệu chỉnh của mốc tuần gần nhất <= T."""
+        by_week = self.risk_tiers.get(source, {})
+        lo, hi = by_week[max([2] + [w for w in by_week if w <= week_t])] if by_week else FIXED_TIERS
+        lo = lo if low_th is None else low_th
+        hi = hi if high_th is None else high_th
+        if lo >= hi:
+            raise ValueError(f"Ngưỡng Low ({lo}) phải nhỏ hơn ngưỡng High ({hi}).")
+        return lo, hi
+
     def _get_dbn_probs_for_week(self, week_t: int) -> np.ndarray:
         eff_w = dbn_effective_week(week_t)
         if eff_w not in self._dbn_week_cache:
@@ -195,11 +218,12 @@ class DSSInferenceEngine:
         code_module: str = "ALL",
         code_presentation: str = "ALL",
         model_source: str = "hybrid",
-        low_th: float = 0.30,
-        high_th: float = 0.60,
+        low_th: float | None = None,
+        high_th: float | None = None,
         top_limit: int = 200,
     ) -> dict:
         week_t = int(np.clip(week_t, 1, MAX_WEEK))
+        low_th, high_th = self.tier_thresholds(model_source, week_t, low_th, high_th)
         snap = self._get_snapshot_at_week(week_t).copy()
 
         p_lstm = self.lstm_probs_matrix[:, week_t - 1]
@@ -261,6 +285,8 @@ class DSSInferenceEngine:
             'code_module': code_module,
             'code_presentation': code_presentation,
             'model_source': model_source,
+            'low_th': low_th,
+            'high_th': high_th,
             'total_students': total_n,
             'tier_counts': {k: int(v) for k, v in tier_counts.items()},
             'by_module': by_module,
@@ -273,10 +299,11 @@ class DSSInferenceEngine:
         code_module: str,
         code_presentation: str,
         week_t: int = 8,
-        low_th: float = 0.30,
-        high_th: float = 0.60,
+        low_th: float | None = None,
+        high_th: float | None = None,
     ) -> dict:
         idx = self.get_enr_index(id_student, code_module, code_presentation)
+        low_th, high_th = self.tier_thresholds('dbn', week_t, low_th, high_th)
         eff_w = dbn_effective_week(week_t)
         exp = self.dbn_clf.explain_student(self.dbn_df.iloc[idx], week_t=eff_w, top_k=6)
         prob = float(exp['prob_at_risk'])
@@ -306,11 +333,12 @@ class DSSInferenceEngine:
         code_module: str,
         code_presentation: str,
         week_t: int = 8,
-        low_th: float = 0.30,
-        high_th: float = 0.60,
+        low_th: float | None = None,
+        high_th: float | None = None,
     ) -> dict:
         idx = self.get_enr_index(id_student, code_module, code_presentation)
         week_t = int(np.clip(week_t, 1, MAX_WEEK))
+        low_th, high_th = self.tier_thresholds('lstm', week_t, low_th, high_th)
         curve = self.lstm_probs_matrix[idx, :week_t]
         prob_cur = float(curve[-1])
         trend = [
@@ -334,8 +362,8 @@ class DSSInferenceEngine:
         code_module: str,
         code_presentation: str,
         week_t: int = 8,
-        low_th: float = 0.30,
-        high_th: float = 0.60,
+        low_th: float | None = None,
+        high_th: float | None = None,
     ) -> dict:
         idx = self.get_enr_index(id_student, code_module, code_presentation)
         week_t = int(np.clip(week_t, 1, MAX_WEEK))
@@ -347,6 +375,7 @@ class DSSInferenceEngine:
         primary = f"Hybrid: {1 - w_dbn:.0%} LSTM + {w_dbn:.0%} DBN (trọng số chọn trên Validation) + giải thích DBN"
         prob_hybrid = w_dbn * res_dbn['prob_at_risk'] + (1 - w_dbn) * res_lstm['prob_at_risk']
 
+        low_th, high_th = self.tier_thresholds('hybrid', week_t, low_th, high_th)
         risk_level = classify_risk_tier(prob_hybrid, low_th, high_th)
         enr_row = self.enrollments.iloc[idx]
         snap_row = self._get_snapshot_at_week(week_t).iloc[idx]
@@ -408,6 +437,8 @@ class DSSInferenceEngine:
             'prob_lstm': res_lstm['prob_at_risk'],
             'prob_dbn': res_dbn['prob_at_risk'],
             'risk_level': risk_level,
+            'low_threshold': low_th,
+            'high_threshold': high_th,
             'student_profile': profile,
             'weekly_trend': res_lstm['weekly_trend'],
             'dbn_explanations': res_dbn['top_factors'],

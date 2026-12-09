@@ -36,7 +36,7 @@ TP. Hồ Chí Minh, Việt Nam \\
 \maketitle
 
 \begin{abstract}
-Nếu chỉ phát hiện sinh viên có nguy cơ rớt môn hoặc bỏ học sau khi đã có điểm giữa kỳ, cố vấn học tập sẽ còn rất ít thời gian để can thiệp. Chúng tôi xây dựng một hệ hỗ trợ ra quyết định (DSS) cảnh báo sớm theo từng tuần trên bộ dữ liệu Open University Learning Analytics Dataset (OULAD) và so sánh hai nhóm mô hình theo một quy trình không rò rỉ thông tin tương lai. Nhóm thứ nhất là Mạng Bayesian động (DBN) 5 tầng: mô hình này suy luận được khi bằng chứng đầu kỳ còn thiếu và giải thích được từng dự đoán. Nhóm thứ hai là mạng LSTM nhiều-đến-nhiều có mặt nạ, cho ra xác suất rủi ro ở mọi tuần từ 1 đến 20. Random Forest và Logistic Regression huấn luyện trên đặc trưng tích lũy được dùng làm mô hình đối chứng. Trên 29.915 lượt đăng ký, đánh giá bằng kiểm định chéo 5-fold chia theo sinh viên, LSTM đạt AUC-ROC 0,756, 0,868 và 0,925 tại các tuần 2, 8 và 16, với sai số hiệu chỉnh kỳ vọng (ECE) dưới 0,02 ở mọi mốc tuần. DBN thấp hơn LSTM từ 0,015 đến 0,053 AUC-ROC trên mọi fold. Tuy vậy, LSTM chỉ hơn các mô hình đối chứng dưới 0,004 AUC-ROC, còn mô hình lai DBN+LSTM cho kết quả ngang LSTM. Thí nghiệm học trên dữ liệu năm 2013 và kiểm tra trên năm 2014 cho thấy thứ hạng giữa các mô hình gần như được giữ nguyên. Vì vậy, thiết kế DSS được lập luận dựa trên độ hiệu chỉnh xác suất, việc dùng một mô hình duy nhất cho mọi tuần và khả năng giải thích theo từng sinh viên của DBN, thay vì dựa trên độ chính xác. Hệ thống được triển khai qua dịch vụ suy luận FastAPI và dashboard Streamlit, phân sinh viên thành ba mức rủi ro kèm khuyến nghị can thiệp.
+Nếu chỉ phát hiện sinh viên có nguy cơ rớt môn hoặc bỏ học sau khi đã có điểm giữa kỳ, cố vấn học tập sẽ còn rất ít thời gian để can thiệp. Chúng tôi xây dựng một hệ hỗ trợ ra quyết định (DSS) cảnh báo sớm theo từng tuần trên bộ dữ liệu Open University Learning Analytics Dataset (OULAD) và so sánh hai nhóm mô hình theo một quy trình không rò rỉ thông tin tương lai. Nhóm thứ nhất là Mạng Bayesian động (DBN) 5 tầng: mô hình này suy luận được khi bằng chứng đầu kỳ còn thiếu và giải thích được từng dự đoán. Nhóm thứ hai là mạng LSTM nhiều-đến-nhiều có mặt nạ, cho ra xác suất rủi ro ở mọi tuần từ 1 đến 20. Random Forest và Logistic Regression huấn luyện trên đặc trưng tích lũy được dùng làm mô hình đối chứng. Trên 29.915 lượt đăng ký, đánh giá bằng kiểm định chéo 5-fold chia theo sinh viên, LSTM đạt AUC-ROC 0,756, 0,868 và 0,925 tại các tuần 2, 8 và 16, với sai số hiệu chỉnh kỳ vọng (ECE) dưới 0,02 ở mọi mốc tuần. DBN thấp hơn LSTM từ 0,015 đến 0,053 AUC-ROC trên mọi fold. Tuy vậy, LSTM chỉ hơn các mô hình đối chứng dưới 0,004 AUC-ROC, còn mô hình lai DBN+LSTM cho kết quả ngang LSTM. Thí nghiệm học trên dữ liệu năm 2013 và kiểm tra trên năm 2014 cho thấy thứ hạng giữa các mô hình gần như được giữ nguyên. Vì vậy, thiết kế DSS được lập luận dựa trên độ hiệu chỉnh xác suất, việc dùng một mô hình duy nhất cho mọi tuần và khả năng giải thích theo từng sinh viên của DBN, thay vì dựa trên độ chính xác. Hệ thống được triển khai qua dịch vụ suy luận FastAPI và dashboard Streamlit, phân sinh viên thành ba mức rủi ro với ngưỡng hiệu chỉnh trên tập Validation, kèm khuyến nghị can thiệp.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -54,7 +54,7 @@ Bài báo có các đóng góp sau:
 \item Một DBN 5 tầng gồm 6 lát cắt thời gian, học cấu trúc dưới ràng buộc thứ tự tầng, trả về giải thích $\Delta P$ theo từng yếu tố cho mỗi sinh viên.
 \item Một mạng LSTM nhiều-đến-nhiều có mặt nạ, dùng một mô hình duy nhất để cho xác suất rủi ro đã hiệu chỉnh ở mọi tuần.
 \item Một so sánh có kiểm soát với Random Forest và Logistic Regression: dùng chung tập Validation để chọn ngưỡng, so sánh hiệu số theo từng fold, đo độ hiệu chỉnh và kiểm tra tổng quát giữa các năm (2013$\rightarrow$2014).
-\item Một DSS đã triển khai (FastAPI + Streamlit), chuyển kết quả dự đoán thành danh sách ưu tiên, mức rủi ro và khuyến nghị can thiệp.
+\item Một DSS đã triển khai (FastAPI + Streamlit), chuyển kết quả dự đoán thành danh sách ưu tiên, mức rủi ro theo từng tuần với ngưỡng hiệu chỉnh trên tập Validation, và khuyến nghị can thiệp.
 \end{itemize}
 
 Bài báo trả lời ba câu hỏi nghiên cứu. \textbf{RQ1}: DBN 5 tầng có đạt hiệu năng dự đoán chấp nhận được trên OULAD hay không, khi đây là bộ dữ liệu công khai có cấu trúc biến khác với dữ liệu nội bộ của một trường? \textbf{RQ2}: hiệu năng của DBN và LSTM thay đổi thế nào theo tuần dự báo $T$? \textbf{RQ3}: có thể kết hợp hai mô hình trong một DSS (LSTM dự đoán, DBN giải thích) hay không, và mô hình lai DBN+LSTM có tốt hơn từng mô hình riêng lẻ không? Trước khi làm thực nghiệm, chúng tôi cũng đặt ra ba giả thuyết. \textbf{H1}: ở các tuần đầu ($T\le 2$), DBN chính xác ít nhất bằng và ổn định hơn LSTM. \textbf{H2}: từ $T\ge 4$, LSTM có F1 và AUC-ROC cao hơn DBN. \textbf{H3}: DBN giải thích được ảnh hưởng của từng yếu tố.
@@ -234,7 +234,33 @@ Nhóm chỉ số IMD & 60--100\% & +0,2\% \\
 H3 \textbf{được ủng hộ về mặt định tính}. Bảng~\ref{tab:explain} là một ví dụ: 4 tuần không truy cập LMS là yếu tố đẩy rủi ro lên mạnh nhất, còn môn AAA, có tỷ lệ At-risk thấp nhất trong 7 môn (29\%), kéo rủi ro xuống. $\Delta P$ là giải thích dựa trên mô hình, không phải tác động nhân quả theo nghĩa can thiệp. Giá trị này phụ thuộc vào các bằng chứng còn lại, nên các yếu tố tương quan với nhau có thể che lấp lẫn nhau.
 
 \section{Hệ hỗ trợ ra quyết định}
-DSS cung cấp các endpoint REST (\texttt{/cohort/overview}, \texttt{/predict/dbn}, \texttt{/predict/lstm}, \texttt{/predict/hybrid}) qua FastAPI và một dashboard Streamlit dành cho cố vấn; cả hai được đóng gói bằng Docker Compose. Xác suất được chia thành ba mức: \emph{Low} ($<0{,}30$), \emph{Medium} (0,30--0,60) và \emph{High} ($\ge0{,}60$). Dashboard có bốn phân hệ: (i) tổng quan phân bố mức rủi ro theo môn tại tuần được chọn; (ii) danh sách sinh viên ưu tiên can thiệp; (iii) trang chẩn đoán từng sinh viên, gồm đường xu hướng rủi ro theo tuần, giải thích $\Delta P$ của DBN và khuyến nghị can thiệp dựa trên luật; (iv) kết quả thực nghiệm. Vì LSTM cho xác suất ở mọi tuần, cố vấn thấy được xu hướng rủi ro thay vì chỉ những thời điểm rời rạc.
+DSS cung cấp các endpoint REST (\texttt{/cohort/overview}, \texttt{/predict/dbn}, \texttt{/predict/lstm}, \texttt{/predict/hybrid}) qua FastAPI và một dashboard Streamlit dành cho cố vấn; cả hai được đóng gói bằng Docker Compose. Xác suất được chia thành ba mức \emph{Low}, \emph{Medium} và \emph{High}. Kế hoạch đồ án khởi đầu với ngưỡng cố định 0,30 và 0,60. Thay vào đó, chúng tôi chọn ngưỡng trên tập Validation của từng fold, riêng cho từng tuần và từng nguồn dự báo, theo hai tiêu chí vận hành. Ngưỡng Low/Medium là giá trị cao nhất mà nhóm Medium và High vẫn chứa ít nhất 90\% sinh viên có nguy cơ, tức nhóm Low bỏ sót tối đa 10\%. Ngưỡng Medium/High là giá trị thấp nhất mà ít nhất 80\% sinh viên trong nhóm High thực sự có nguy cơ, để cố vấn liên hệ nhóm High trước mà ít báo động sai.
+
+\begin{table}[t]
+\caption{Mức rủi ro của mô hình lai trên tập Test (trung bình 5 fold): ngưỡng cố định so với ngưỡng hiệu chỉnh. Cảnh báo: tỷ lệ sinh viên có nguy cơ nằm ở Medium hoặc High; Đúng~H: tỷ lệ có nguy cơ thật trong nhóm High; Vào~H: tỷ lệ sinh viên có nguy cơ được xếp vào High; Med.: tỷ trọng nhóm Medium.}
+\label{tab:tiers}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{c l c c c c c}
+\toprule
+$T$ & Ngưỡng & Low/High & Cảnh báo & Đúng~H & Vào~H & Med. \\
+\midrule
+\multirow{2}{*}{2}  & cố định    & .30/.60 & 91,2\% & 76,6\% & 48,4\% & 48,4\% \\
+                    & hiệu chỉnh & .31/.65 & 90,6\% & 80,1\% & 40,4\% & 53,3\% \\
+\midrule
+\multirow{2}{*}{8}  & cố định    & .30/.60 & 86,6\% & 89,0\% & 62,5\% & 26,7\% \\
+                    & hiệu chỉnh & .26/.44 & 90,1\% & 79,4\% & 75,3\% & 20,7\% \\
+\midrule
+\multirow{2}{*}{16} & cố định    & .30/.60 & 87,9\% & 93,5\% & 73,2\% & 16,2\% \\
+                    & hiệu chỉnh & .26/.31 & 90,2\% & 79,7\% & 87,4\% & 4,9\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng~\ref{tab:tiers} cho thấy ngưỡng hiệu chỉnh đạt cả hai mục tiêu trên dữ liệu Test chưa từng thấy ở mọi tuần (khoảng 90\% sinh viên có nguy cơ được cảnh báo, khoảng 80\% đúng trong nhóm High), và ngưỡng giữa các fold chỉ chênh tối đa 0,04. Ngược lại, ngưỡng cố định không ổn định theo tuần. Tại $T=2$, nhóm High theo ngưỡng cố định chỉ đúng 76,6\%; tại $T=8$--16, nhóm Low theo ngưỡng cố định bỏ sót 12--14\% sinh viên có nguy cơ và xếp ít sinh viên vào High hơn. Kết quả tương tự với LSTM và DBN; riêng DBN tại $T=2$, ngưỡng cố định xếp 72\% sinh viên vào Medium và chỉ 4,5\% vào Low. Về cuối kỳ, hai ngưỡng hiệu chỉnh tiến sát nhau (0,26/0,31 tại $T=16$), và với mô hình lai cũng như LSTM, nhóm Medium chỉ còn dưới 5\% sinh viên từ $T=16$. Chúng tôi giữ nguyên hành vi này thay vì ép một khoảng cách tối thiểu giữa hai ngưỡng: nhóm Medium đại diện cho mức chưa chắc chắn của mô hình, và mức này gần như biến mất khi đã có đủ kết quả đánh giá. DSS triển khai dùng ngưỡng chọn trên tập Validation của cùng fold với mô hình đang phục vụ, và cố vấn vẫn có thể tự chỉnh ngưỡng.
+
+Dashboard có bốn phân hệ: (i) tổng quan phân bố mức rủi ro theo môn tại tuần được chọn; (ii) danh sách sinh viên ưu tiên can thiệp; (iii) trang chẩn đoán từng sinh viên, gồm đường xu hướng rủi ro theo tuần, giải thích $\Delta P$ của DBN và khuyến nghị can thiệp dựa trên luật; (iv) kết quả thực nghiệm. Vì LSTM cho xác suất ở mọi tuần, cố vấn thấy được xu hướng rủi ro thay vì chỉ những thời điểm rời rạc.
 
 % Tùy chọn: thêm ảnh chụp dashboard vào figures/dashboard.png rồi bỏ dấu % ở các dòng dưới.
 % \begin{figure}[t]
@@ -265,7 +291,7 @@ RQ3: kết hợp trong DSS & Theo vai trò, không theo trung bình & Hybrid $\a
 \end{tabular}
 \end{table}
 
-Bảng~\ref{tab:hyp} tổng kết các kết quả. Kết quả cho thấy trên OULAD, các đặc trưng tích lũy tốt đã mang phần lớn tín hiệu dự báo. Do đó, việc chọn LSTM làm mô hình dự báo chính được lập luận bằng lợi ích vận hành chứ không phải độ chính xác: một mô hình cho mọi tuần, có đường xu hướng rủi ro cho từng sinh viên và có độ hiệu chỉnh tốt. DBN đóng góp ở khả năng giải thích, không phải ở độ chính xác. Nghiên cứu còn một số hạn chế. Năm fold cho bằng chứng nhất quán nhưng chưa phải kiểm định thống kê chính thức, nên chênh lệch dưới 0,005 AUC-ROC nên được xem là tương đương. Ngưỡng tam phân vị click của DBN được tính trên toàn bộ mẫu; cách tính này không dùng nhãn, nhưng nên tính lại trên tập huấn luyện của từng fold. Mỗi mô hình chỉ dùng một bộ siêu tham số cố định. Lời giải thích chưa được đánh giá với cố vấn học tập thực tế.
+Bảng~\ref{tab:hyp} tổng kết các kết quả. Kết quả cho thấy trên OULAD, các đặc trưng tích lũy tốt đã mang phần lớn tín hiệu dự báo. Do đó, việc chọn LSTM làm mô hình dự báo chính được lập luận bằng lợi ích vận hành chứ không phải độ chính xác: một mô hình cho mọi tuần, có đường xu hướng rủi ro cho từng sinh viên và có độ hiệu chỉnh tốt. DBN đóng góp ở khả năng giải thích, không phải ở độ chính xác. Nghiên cứu còn một số hạn chế. Năm fold cho bằng chứng nhất quán nhưng chưa phải kiểm định thống kê chính thức, nên chênh lệch dưới 0,005 AUC-ROC nên được xem là tương đương. Ngưỡng tam phân vị click của DBN được tính trên toàn bộ mẫu; cách tính này không dùng nhãn, nhưng nên tính lại trên tập huấn luyện của từng fold. Mỗi mô hình chỉ dùng một bộ siêu tham số cố định. Lời giải thích chưa được đánh giá với cố vấn học tập thực tế. Cuối cùng, cách chia mức chưa tính đến năng lực của đội cố vấn: tại $T=16$ khoảng 53\% lượt đăng ký rơi vào nhóm High, tương ứng với tỷ lệ có nguy cơ 49\%. Danh sách cảnh báo đã được sắp xếp theo xác suất, nhưng một nhóm High giới hạn theo năng lực (ví dụ danh sách top-$k$) sẽ thực tế hơn.
 
 \section{Kết luận}
 Bài báo trình bày một DSS cảnh báo sớm theo từng tuần, không rò rỉ thông tin tương lai, trên OULAD, kết hợp DBN 5 tầng và LSTM có mặt nạ. LSTM hiệu chỉnh tốt ngay từ tuần 2 và tổng quát được giữa các năm học, nhưng hiệu năng chỉ ngang các mô hình đối chứng dạng bảng. DBN kém chính xác hơn, nhất là ở đầu kỳ, nhưng cung cấp lời giải thích theo từng sinh viên mà cố vấn có thể dựa vào để hành động. Hướng phát triển gồm: rời rạc hóa chi tiết hơn và dùng cấu trúc 2-TBN cho DBN, rời rạc hóa theo từng fold, kiểm định thống kê chính thức và đánh giá với cố vấn học tập. Mã nguồn và kết quả có tại \url{https://github.com/LiQiye2507/IS254.R11}.

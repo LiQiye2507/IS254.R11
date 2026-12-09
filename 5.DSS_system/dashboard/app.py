@@ -65,8 +65,8 @@ def fetch_cohort(
     code_module: str,
     code_presentation: str,
     model_source: str,
-    low_th: float,
-    high_th: float,
+    low_th: float | None,
+    high_th: float | None,
     top_limit: int = 300,
 ) -> dict:
     if use_api:
@@ -102,16 +102,16 @@ def fetch_student_hybrid(
     code_module: str,
     code_presentation: str,
     week_t: int,
-    low_th: float,
-    high_th: float,
+    low_th: float | None,
+    high_th: float | None,
 ) -> dict:
     payload = {
         "id_student": int(id_student),
         "code_module": str(code_module),
         "code_presentation": str(code_presentation),
         "week_t": int(week_t),
-        "low_threshold": float(low_th),
-        "high_threshold": float(high_th),
+        "low_threshold": low_th,
+        "high_threshold": high_th,
     }
     if use_api:
         r = requests.post(f"{API_BASE_URL}/predict/hybrid", json=payload, timeout=10)
@@ -180,25 +180,32 @@ with st.sidebar:
         index=0,
     )
 
-    low_th, high_th = st.slider(
-        "Ngưỡng phân tầng Rủi ro (Low / Medium / High):",
+    use_tuned = st.checkbox(
+        "Dùng ngưỡng hiệu chỉnh trên Validation (khuyến nghị)",
+        value=True,
+        help="Theo từng tuần và từng nguồn dự báo: Medium + High bắt được ≥ 90% sinh viên At-risk, "
+             "và ≥ 80% sinh viên trong nhóm High là At-risk thật.",
+    )
+    manual_low, manual_high = st.slider(
+        "Ngưỡng phân tầng Rủi ro tự chọn (Low / Medium / High):",
         min_value=0.10,
         max_value=0.90,
         value=(0.30, 0.60),
         step=0.05,
-        help="Mặc định theo đề cương: Low < 0.30 | Medium: 0.30–0.60 | High >= 0.60",
+        disabled=use_tuned,
+        help="Ngưỡng khởi đầu của đề cương: Low < 0.30 | Medium: 0.30–0.60 | High >= 0.60",
     )
+    # None = để dịch vụ dùng ngưỡng hiệu chỉnh
+    req_low, req_high = (None, None) if use_tuned else (manual_low, manual_high)
+    if not use_tuned and manual_low >= manual_high:
+        st.error("Ngưỡng Low phải nhỏ hơn ngưỡng High.")
+        st.stop()
 
 
 # ==============================================================================
 # HEADER & SỐ LIỆU KPI TỔNG QUAN
 # ==============================================================================
 st.title("🎓 Hệ Hỗ Trợ Ra Quyết Định Cảnh Báo Sớm Nguy Cơ Học Tập")
-st.markdown(
-    f"**Phạm vi đang xem:** Môn `{sel_module}` | Học kỳ `{sel_pres}` | "
-    f"**Thời điểm đánh giá:** Tuần `T = {sel_week}` | "
-    f"**Ngưỡng High-Risk:** `P(At-risk) ≥ {high_th:.2f}`"
-)
 
 cohort_data = fetch_cohort(
     use_api=api_online,
@@ -206,9 +213,15 @@ cohort_data = fetch_cohort(
     code_module=sel_module,
     code_presentation=sel_pres,
     model_source=model_choice,
-    low_th=low_th,
-    high_th=high_th,
+    low_th=req_low,
+    high_th=req_high,
     top_limit=500,
+)
+low_th, high_th = cohort_data["low_th"], cohort_data["high_th"]
+st.markdown(
+    f"**Phạm vi đang xem:** Môn `{sel_module}` | Học kỳ `{sel_pres}` | "
+    f"**Thời điểm đánh giá:** Tuần `T = {sel_week}` | "
+    f"**Ngưỡng {'hiệu chỉnh' if use_tuned else 'tự chọn'}:** Low < `{low_th:.2f}` ≤ Medium < `{high_th:.2f}` ≤ High"
 )
 
 total_stu = cohort_data["total_students"]
@@ -368,9 +381,11 @@ with tab3:
             code_module=str(selected_rec["code_module"]),
             code_presentation=str(selected_rec["code_presentation"]),
             week_t=sel_week,
-            low_th=low_th,
-            high_th=high_th,
+            low_th=req_low,
+            high_th=req_high,
         )
+        # Ngưỡng của nguồn Hybrid (có thể khác nguồn đang xem ở tổng quan)
+        d_low, d_high = detail["low_threshold"], detail["high_threshold"]
 
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("🎯 Xác suất Rủi ro Hybrid DSS", f"{detail['prob_hybrid']*100:.1f}%", detail["risk_level"])
@@ -402,8 +417,8 @@ with tab3:
                 trend_df["week"], trend_df["prob_at_risk"] * 100,
                 marker="o", linewidth=2.3, color="#2980b9", label="LSTM P(At-risk) %"
             )
-            ax_tr.axhline(high_th * 100, color="#e74c3c", linestyle="--", linewidth=1.2, label=f"Ngưỡng High ({high_th*100:.0f}%)")
-            ax_tr.axhline(low_th * 100, color="#27ae60", linestyle=":", linewidth=1.2, label=f"Ngưỡng Low ({low_th*100:.0f}%)")
+            ax_tr.axhline(d_high * 100, color="#e74c3c", linestyle="--", linewidth=1.2, label=f"Ngưỡng High tuần {sel_week} ({d_high*100:.0f}%)")
+            ax_tr.axhline(d_low * 100, color="#27ae60", linestyle=":", linewidth=1.2, label=f"Ngưỡng Low tuần {sel_week} ({d_low*100:.0f}%)")
             ax_tr.set_xlim(1, max(sel_week, 2))
             ax_tr.set_ylim(0, 102)
             ax_tr.set_xlabel("Tuần học (Week)")
