@@ -74,8 +74,8 @@ IS254.R11/
 │   │   ├── metrics.py                # Chọn ngưỡng F1, ECE & bộ chỉ số đánh giá
 │   │   └── benchmark.py              # Kiểm định chéo 5-Fold StratifiedGroupKFold & kiểm tra 2013 → 2014
 │   ├── models/                       # Mô hình đã huấn luyện (DBN, LSTM, trọng số Hybrid, ngưỡng 3 mức rủi ro, mẫu giải thích DBN)
-│   ├── results/                      # benchmark_folds.csv, benchmark_summary.csv, hybrid_weights_by_fold.json, temporal_holdout.csv, risk_tiers_folds.csv, dbn_sensitivity.csv
-│   ├── reports/                      # experimental_results.md, hypothesis_analysis.md, temporal_holdout.md, risk_tiers.md, dbn_sensitivity.md
+│   ├── results/                      # benchmark_folds.csv, benchmark_summary.csv, hybrid_weights_by_fold.json, temporal_holdout.csv, risk_tiers_folds.csv, dbn_sensitivity.csv, lstm_tuning.csv
+│   ├── reports/                      # experimental_results.md, hypothesis_analysis.md, temporal_holdout.md, risk_tiers.md, dbn_sensitivity.md, lstm_tuning.md
 │   └── notebooks/02_model_evaluation.ipynb            # Biểu đồ so sánh mô hình, kiểm chứng H1–H3
 │
 ├── 5.DSS_system/                     # Giai đoạn 5: Hệ thống DSS
@@ -114,6 +114,7 @@ python 2.Data_processing/scripts/etl_pipeline.py       # clean_data.csv + weekly
 python 4.Model_training/scripts/benchmark.py            # Kiểm định chéo 5-fold, lưu mô hình vào 4.Model_training/models/
 python 4.Model_training/scripts/benchmark.py --temporal # Học trên 2013, đánh giá trên 2014
 python 4.Model_training/scripts/benchmark.py --dbn-sensitivity # Độ nhạy của DBN theo cách rời rạc hóa (~20 phút)
+python 4.Model_training/scripts/benchmark.py --lstm-tuning # Tinh chỉnh siêu tham số LSTM, 15 cấu hình (~70 phút)
 python -m pytest tests -q                               # Kiểm thử chống rò rỉ dữ liệu
 ```
 *Nếu script không tải được, tải thủ công file zip tại [UCI – OULAD](https://archive.ics.uci.edu/dataset/349/open+university+learning+analytics+dataset) và giải nén 7 file CSV vào `1.Data_collection/data/raw/` (giá trị thiếu trong bản UCI ghi là `"?"`, script tự đổi về ô trống; nếu giải nén tay cần đổi tương tự).*

@@ -485,6 +485,93 @@ def _write_tier_report(df_tiers: pd.DataFrame):
         f.write("\n".join(lines) + "\n")
 
 
+LSTM_DEFAULT = {'hidden_dim': 64, 'num_layers': 2, 'dropout': 0.25, 'lr': 1.5e-3}
+LSTM_GRID = (
+    [{'hidden_dim': h, 'num_layers': n, 'dropout': 0.25, 'lr': lr}
+     for h in (32, 64, 128) for n in (1, 2) for lr in (1e-3, 3e-3)]
+    + [LSTM_DEFAULT, {**LSTM_DEFAULT, 'dropout': 0.1}, {**LSTM_DEFAULT, 'dropout': 0.4}]
+)
+
+
+def _lstm_cfg_name(cfg: dict) -> str:
+    return f"h{cfg['hidden_dim']}_l{cfg['num_layers']}_d{cfg['dropout']}_lr{cfg['lr']:g}"
+
+
+def run_lstm_tuning(n_splits: int = 5):
+    """
+    Tinh chỉnh siêu tham số LSTM (Mục 3.2 DSS_plan.docx) theo kiểu lồng nhau: trong mỗi fold, mọi cấu hình học trên
+    tập fit, chọn cấu hình theo AUC-ROC trung bình trên Validation tại các mốc tuần, rồi mới đánh giá trên Test.
+    Kết quả: results/lstm_tuning.csv và reports/lstm_tuning.md.
+    """
+    t0 = time.time()
+    data = _prepare_data()
+    enrollments, seq_x, loss_mask = data['enrollments'], data['seq_x'], data['loss_mask']
+    y_all, groups = data['y_all'], data['groups']
+    sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=42)
+    records = []
+    for fold_idx, (tr_idx, te_idx) in enumerate(sgkf.split(enrollments, y_all, groups=groups), start=1):
+        fit_idx, val_idx = _split_fit_val(tr_idx, groups, seed=42 + fold_idx)
+        enr_val = enrollments.iloc[val_idx].reset_index(drop=True)
+        enr_te = enrollments.iloc[te_idx].reset_index(drop=True)
+        for cfg in LSTM_GRID:
+            trainer = MaskedLSTMTrainer(**cfg, batch_size=256, max_epochs=26, patience=5, random_state=42 + fold_idx)
+            trainer.fit(enrollments.iloc[fit_idx].reset_index(drop=True), seq_x[fit_idx], loss_mask[fit_idx],
+                        enr_val, seq_x[val_idx], eval_weeks=EVAL_WEEKS)
+            p_val = trainer.predict_proba_all_weeks(enr_val, seq_x[val_idx])
+            p_te = trainer.predict_proba_all_weeks(enr_te, seq_x[te_idx])
+            val_auc = float(np.mean([roc_auc_score(y_all[val_idx], p_val[:, w - 1]) for w in EVAL_WEEKS]))
+            for w in EVAL_WEEKS:
+                th = tune_f1_threshold(y_all[val_idx], p_val[:, w - 1])
+                records.append({'fold': fold_idx, 'config': _lstm_cfg_name(cfg), **cfg, 'val_auc_mean': val_auc,
+                                'week': w, 'threshold': th,
+                                **compute_all_metrics(y_all[te_idx], p_te[:, w - 1], threshold=th)})
+            print(f"  Fold {fold_idx} | {_lstm_cfg_name(cfg):<22} | val AUC {val_auc:.4f} | {time.time() - t0:.0f}s", flush=True)
+
+    df = pd.DataFrame(records)
+    df.to_csv(os.path.join(STAGE_DIR, 'results', 'lstm_tuning.csv'), index=False)
+    _write_tuning_report(df)
+    return df
+
+
+def _write_tuning_report(df: pd.DataFrame):
+    default = _lstm_cfg_name(LSTM_DEFAULT)
+    weeks = EVAL_WEEKS
+    # Cấu hình chọn theo Validation trong từng fold
+    chosen = df.groupby('fold').apply(lambda g: g.loc[g['val_auc_mean'].idxmax(), 'config'], include_groups=False)
+    sel = pd.concat([df[(df['fold'] == f) & (df['config'] == c)] for f, c in chosen.items()])
+    base = df[df['config'] == default]
+    head = "| " + " | ".join(f"T = {w}" for w in weeks) + " |"
+    sep = "| " + " | ".join(":-:" for _ in weeks) + " |"
+    lines = [
+        "# Tinh chỉnh siêu tham số LSTM",
+        "",
+        f"> Lưới {df['config'].nunique()} cấu hình; trong mỗi fold, cấu hình được chọn theo AUC-ROC trung bình trên "
+        "**Validation** tại 6 mốc tuần rồi mới đánh giá trên **Test** (tập Test không tham gia việc chọn). "
+        f"Cấu hình hiện tại: `{default}`.",
+        "",
+        "## Xếp hạng cấu hình theo AUC-ROC trung bình trên Validation (trung bình 5 fold)",
+        "",
+        "| Cấu hình | AUC Validation | AUC Test (TB 6 mốc) | Số fold được chọn |",
+        "| :-- | :-: | :-: | :-: |",
+    ]
+    rank = df.groupby('config').agg(val=('val_auc_mean', 'mean'), test=('auc_roc', 'mean')).sort_values('val', ascending=False)
+    for c, r in rank.iterrows():
+        lines.append(f"| `{c}`{' (hiện tại)' if c == default else ''} | {r['val']:.4f} | {r['test']:.4f} | {int((chosen == c).sum())} |")
+    lines += ["", "Cấu hình được chọn theo fold: " + ", ".join(f"fold {f}: `{c}`" for f, c in chosen.items()) + "."]
+    for metric, title in [('auc_roc', 'AUC-ROC'), ('f1', 'F1'), ('ece', 'ECE')]:
+        piv_s = sel.pivot_table(index='fold', columns='week', values=metric)
+        piv_b = base.pivot_table(index='fold', columns='week', values=metric)
+        d = piv_s - piv_b
+        lines += ["", f"## {title} trên Test: đã tinh chỉnh so với hiện tại", "", "| Cách | " + head[2:], "| :-- | " + sep[2:],
+                  "| Hiện tại | " + " | ".join(f"{piv_b[w].mean():.4f} ± {piv_b[w].std(ddof=1):.4f}" for w in weeks) + " |",
+                  "| Đã tinh chỉnh | " + " | ".join(f"{piv_s[w].mean():.4f} ± {piv_s[w].std(ddof=1):.4f}" for w in weeks) + " |",
+                  "| Chênh lệch (số fold tốt hơn) | " + " | ".join(
+                      f"{d[w].mean():+.4f} ({int((d[w] < 0).sum() if metric == 'ece' else (d[w] > 0).sum())}/{len(d)})"
+                      for w in weeks) + " |"]
+    with open(os.path.join(STAGE_DIR, 'reports', 'lstm_tuning.md'), 'w', encoding='utf-8') as f:
+        f.write("\n".join(lines) + "\n")
+
+
 # (mã, mô tả, tham số rời rạc hóa, phân vị click tính trên tập fit của fold?)
 DBN_SENSITIVITY = [
     ('base', 'Hiện tại: click 3 mức, điểm 40/55/70, phân vị trên toàn mẫu', {}, False),
@@ -527,7 +614,7 @@ def run_dbn_sensitivity(n_splits: int = 5):
                                 'n_edges': len(clf.learned_edges),
                                 **compute_all_metrics(y_all[te_idx], clf.predict_proba_at_week(test_df, w), threshold=th)})
             print(f"  Fold {fold_idx} | {code:<10} | AUC T=2: {records[-6]['auc_roc']:.4f} | T=20: {records[-1]['auc_roc']:.4f} "
-                  f"| {time.time() - t0:.0f}s")
+                  f"| {time.time() - t0:.0f}s", flush=True)
 
     df = pd.DataFrame(records)
     df.to_csv(os.path.join(STAGE_DIR, 'results', 'dbn_sensitivity.csv'), index=False)
@@ -635,7 +722,12 @@ if __name__ == '__main__':
     parser.add_argument('--no-save', action='store_true')
     parser.add_argument('--temporal', action='store_true', help='Học trên 2013, đánh giá trên 2014')
     parser.add_argument('--dbn-sensitivity', action='store_true', help='Độ nhạy của DBN theo cách rời rạc hóa')
+    parser.add_argument('--lstm-tuning', action='store_true', help='Tinh chỉnh siêu tham số LSTM (lồng trong từng fold)')
     args = parser.parse_args()
+
+    if args.lstm_tuning:
+        run_lstm_tuning(n_splits=args.splits)
+        sys.exit(0)
 
     if args.dbn_sensitivity:
         run_dbn_sensitivity(n_splits=args.splits)

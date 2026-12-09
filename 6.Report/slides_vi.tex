@@ -308,6 +308,7 @@ $T$ & Ngưỡng & Low/High & Được cảnh báo & Đúng trong High & Medium \
 \item LSTM: hiệu chỉnh tốt từ tuần 2, tổng quát được giữa các năm, nhưng \textbf{chỉ ngang} các mô hình đối chứng.
 \item Lý do chọn LSTM là \textbf{lợi ích vận hành}: một mô hình cho mọi tuần, có đường xu hướng rủi ro, xác suất đáng tin cậy.
 \item DBN: kém chính xác hơn nhưng \textbf{giải thích được} từng sinh viên.
+\item Tinh chỉnh LSTM (15 cấu hình, chọn trên Validation): AUC chỉ đổi $\le$ 0,0013, ECE kém đi $\Rightarrow$ giữ cấu hình ban đầu; giới hạn nằm ở \textbf{dữ liệu}, không ở mô hình.
 \item Hạn chế: chưa kiểm định thống kê chính thức; chưa đánh giá với cố vấn thực tế; nhóm High chưa giới hạn theo năng lực cố vấn.
 \item Hướng phát triển: cải tiến cấu trúc DBN (nới giới hạn số cha của nút đích, 2-TBN), nghiên cứu người dùng với cố vấn học tập.
 \end{itemize}
