@@ -1,0 +1,259 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage{tgheros}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,babel}
+
+\usetheme{Madrid}
+\setbeamertemplate{navigation symbols}{}
+
+\title[Cảnh báo sớm nguy cơ học tập]{Cảnh báo sớm sinh viên có nguy cơ học tập\\bằng DBN và LSTM: Hệ hỗ trợ ra quyết định trên OULAD}
+\subtitle{Đồ án môn Hệ hỗ trợ ra quyết định (IS254.R11)}
+\author[Nhóm 8]{Bạch Hồ Bắc (23520086) \and Đặng Công An (23520002)}
+\institute[UIT]{Trường Đại học Công nghệ Thông tin -- ĐHQG-HCM\\GVHD: Thầy Nguyễn Hồ Duy Trí}
+\date{}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+\begin{frame}{Nội dung}
+\tableofcontents
+\end{frame}
+
+\section{Bài toán}
+\begin{frame}{Bài toán và động cơ}
+\begin{itemize}
+\item Sinh viên có nguy cơ rớt môn hoặc bỏ học thường chỉ được phát hiện \textbf{sau khi có điểm giữa kỳ}, khi đó can thiệp đã muộn.
+\item LMS ghi nhận click và việc nộp bài \textbf{từ tuần 1}, nên có thể cảnh báo sớm hơn nhiều.
+\item Yêu cầu với một DSS cho cố vấn học tập:
+  \begin{enumerate}
+  \item Hoạt động được khi \textbf{rất ít bằng chứng} (tuần 2: chỉ 4,5\% lượt đăng ký có bài đến hạn).
+  \item Xác suất \textbf{đáng tin cậy} (đã hiệu chỉnh), vì được dùng để chia mức rủi ro.
+  \item \textbf{Giải thích} được vì sao sinh viên bị cảnh báo.
+  \end{enumerate}
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Giả thuyết nghiên cứu}
+\begin{itemize}
+\item \textbf{H1}: Ở các tuần đầu ($T\le2$), DBN chính xác ít nhất bằng và ổn định hơn LSTM.
+\item \textbf{H2}: Từ $T\ge4$, LSTM có F1 và AUC-ROC cao hơn DBN.
+\item \textbf{H3}: DBN giải thích được ảnh hưởng của từng yếu tố.
+\item \textbf{RQ3}: Mô hình lai DBN + LSTM có tốt hơn từng mô hình riêng lẻ không?
+\end{itemize}
+\end{frame}
+
+\section{Dữ liệu}
+\begin{frame}{Dữ liệu OULAD}
+\begin{itemize}
+\item \textbf{29.915 lượt đăng ký}, 26.740 sinh viên, 7 môn, 4 kỳ học (2013B, 2013J, 2014B, 2014J).
+\item Nhãn \textbf{At-risk} = Fail hoặc Withdrawn; tỷ lệ 48,57\%.
+\item Giữ lại 4.101 lượt \textbf{không nộp bài nào} (99,9\% có nguy cơ), vì đây là nhóm cần tìm nhất.
+\item Đặc trưng theo tuần, \textbf{chỉ dùng dữ liệu đến hết tuần $T$}:
+  \begin{itemize}
+  \item Bài đánh giá: điểm, nộp trễ, \textbf{bỏ nộp quá hạn}, xu hướng điểm.
+  \item LMS: số click, số ngày truy cập mỗi tuần.
+  \end{itemize}
+\item Kiểm thử tự động chống rò rỉ: thay đổi dữ liệu sau tuần $T$ không làm đổi đặc trưng tại $T$.
+\item Click LMS là tín hiệu chính ở đầu kỳ: tuần 2 có 92,1\% lượt đã có click; thêm click giúp AUC-ROC tại $T=2$ tăng 0,075--0,087.
+\end{itemize}
+\end{frame}
+
+\section{Phương pháp}
+\begin{frame}{Kiến trúc hệ thống}
+\centering
+\begin{tikzpicture}[
+  node distance=5mm and 6mm,
+  box/.style={draw, rounded corners=3pt, align=center, font=\small, minimum height=9mm, inner sep=4pt, fill=blue!5},
+  arr/.style={-{Stealth[length=2.5mm]}, thick}]
+\node[box] (raw) {OULAD\\7 file CSV};
+\node[box, right=of raw] (etl) {ETL \&\\đặc trưng theo tuần};
+\node[box, right=of etl] (feat) {Bảng DBN\\Tensor LSTM};
+\node[box, below=9mm of raw] (dbn) {DBN 5 tầng};
+\node[box, right=of dbn] (lstm) {LSTM có mặt nạ};
+\node[box, right=of lstm] (base) {RF / LR\\(đối chứng)};
+\node[box, below=9mm of dbn, xshift=12mm] (hyb) {Hybrid + mức rủi ro\\+ giải thích $\Delta P$};
+\node[box, right=of hyb] (api) {FastAPI};
+\node[box, right=of api] (ui) {Dashboard\\Streamlit};
+\draw[arr] (raw) -- (etl);
+\draw[arr] (etl) -- (feat);
+\draw[arr] (feat.south) -- ++(0,-3mm) -| (dbn.north);
+\draw[arr] (feat.south) -- ++(0,-3mm) -| (lstm.north);
+\draw[arr] (feat.south) -- ++(0,-3mm) -| (base.north);
+\draw[arr] (dbn) -- (hyb);
+\draw[arr] (lstm) -- (hyb);
+\draw[arr] (hyb) -- (api);
+\draw[arr] (api) -- (ui);
+\end{tikzpicture}
+\end{frame}
+
+\begin{frame}{Mạng Bayesian động (DBN) 5 tầng}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\begin{enumerate}
+\item Nhân khẩu học
+\item Nền tảng học vấn
+\item Bối cảnh môn học, mức sẵn sàng nền tảng
+\item 6 lát cắt thời gian $S_1..S_6$ (tuần 2, 4, 8, 12, 16, 20): kết quả, kỷ luật nộp bài, mức click, trạng thái tích lũy
+\item Biến đích \emph{at\_risk}
+\end{enumerate}
+\end{column}
+\begin{column}{0.42\textwidth}
+\begin{itemize}
+\item Học cấu trúc: Hill Climbing + BIC, ràng buộc thứ tự tầng.
+\item Suy luận: Variable Elimination, chỉ đưa vào bằng chứng đến tuần $T$.
+\item Giải thích:
+\[\Delta P_i = P(y\mid\mathbf{e}) - P(y\mid\mathbf{e}\setminus e_i)\]
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{LSTM nhiều-đến-nhiều có mặt nạ và mô hình đối chứng}
+\begin{itemize}
+\item \textbf{LSTM}: chuỗi 20 tuần $\times$ 18 kênh (đánh giá trong tuần, thống kê tích lũy, click LMS) và vectơ nhúng thuộc tính tĩnh.
+  \begin{itemize}
+  \item 2 lớp LSTM một chiều, 64 đơn vị ẩn; \textbf{một mô hình cho mọi tuần}.
+  \item Mặt nạ loại bỏ các tuần sau khi sinh viên hủy đăng ký; dừng sớm theo AUC trên tập Validation.
+  \end{itemize}
+\item \textbf{Đối chứng}: Logistic Regression, Random Forest trên đặc trưng tích lũy, huấn luyện riêng cho từng tuần.
+\item \textbf{Hybrid}: $P = a\,P_{\mathrm{DBN}} + (1-a)\,P_{\mathrm{LSTM}}$, chọn $a$ trên tập Validation.
+\item \textbf{Đánh giá}: 5-fold StratifiedGroupKFold theo sinh viên; mọi mô hình chọn ngưỡng F1 trên \textbf{cùng một tập Validation}.
+\end{itemize}
+\end{frame}
+
+\section{Kết quả}
+\begin{frame}{Kết quả kiểm định chéo 5-fold}
+\centering
+\small
+\begin{tabular}{l ccc ccc}
+\toprule
+ & \multicolumn{3}{c}{AUC-ROC} & \multicolumn{3}{c}{F1} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Mô hình & $T=2$ & $T=8$ & $T=16$ & $T=2$ & $T=8$ & $T=16$ \\
+\midrule
+DBN (5 tầng)  & .708 & .818 & .907 & .679 & .731 & .823 \\
+LSTM mặt nạ   & .756 & .868 & .925 & .698 & .775 & .838 \\
+Hybrid        & .757 & \textbf{.869} & \textbf{.925} & .699 & \textbf{.777} & .837 \\
+Random Forest & .753 & .865 & .922 & .697 & .773 & .833 \\
+Logistic Reg. & \textbf{.758} & .863 & .917 & .699 & .771 & .828 \\
+\bottomrule
+\end{tabular}
+
+\vspace{4mm}
+\begin{itemize}
+\item DBN thấp nhất ở mọi tuần; bốn mô hình còn lại gần như ngang nhau.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{AUC-ROC và độ hiệu chỉnh theo tuần}
+\centering
+\includegraphics[width=\textwidth]{figures/auc_ece_by_week.pdf}
+
+\begin{itemize}
+\item LSTM và Hybrid có ECE $<0{,}023$ ở mọi tuần, tức xác suất sát với tỷ lệ thực tế.
+\item DBN lệch nhiều ở đầu kỳ (ECE 0,038--0,062), nhưng hiệu chỉnh tốt nhất ở $T=16$--20.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Kiểm chứng giả thuyết}
+\centering
+\begin{tabular}{p{0.32\textwidth} p{0.18\textwidth} p{0.38\textwidth}}
+\toprule
+Giả thuyết & Kết luận & Căn cứ \\
+\midrule
+H1: DBN $\ge$ LSTM khi $T\le2$ & \textcolor{red}{Không ủng hộ} & DBN thấp hơn 0,048 AUC-ROC, 5/5 fold \\
+H2: LSTM $>$ DBN khi $T\ge4$ & \textcolor{green!50!black}{Ủng hộ} & 5/5 fold ở mọi mốc tuần \\
+\quad lý do: học chuỗi & Rất yếu & LSTM chỉ hơn RF $<0{,}004$ AUC-ROC \\
+H3: DBN giải thích yếu tố & \textcolor{green!50!black}{Ủng hộ} (định tính) & $\Delta P$ theo từng sinh viên \\
+RQ3: Hybrid tốt hơn & Ngang LSTM & trọng số DBN chỉ 0--0,3 \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{Tổng quát theo thời gian và giải thích của DBN}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\textbf{Học 2013 $\rightarrow$ kiểm tra 2014} (AUC-ROC)\\[2mm]
+\small
+\begin{tabular}{c ccc}
+\toprule
+$T$ & DBN & LSTM & Hybrid \\
+\midrule
+2  & .707 & .751 & .753 \\
+8  & .842 & .842 & .847 \\
+16 & .904 & .917 & .919 \\
+20 & .921 & .941 & .942 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2mm}
+LSTM giảm $<0{,}01$ so với 5-fold tại $T=2$ và $T\ge12$; thứ hạng giữa các mô hình gần như giữ nguyên.
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Ví dụ giải thích} (môn AAA, $T=8$, $P=0{,}909$, mức High; thực tế: Withdrawn)\\[2mm]
+\small
+\begin{tabular}{l r}
+\toprule
+Yếu tố & $\Delta P$ \\
+\midrule
+Không truy cập LMS tuần 5--8 & +16,3\% \\
+Môn AAA & $-6{,}9$\% \\
+Nhóm tuổi 35--55 & +0,6\% \\
+\bottomrule
+\end{tabular}
+\end{column}
+\end{columns}
+\end{frame}
+
+\section{Hệ thống DSS}
+\begin{frame}{Hệ hỗ trợ ra quyết định}
+\begin{itemize}
+\item FastAPI: \texttt{/cohort/overview}, \texttt{/predict/dbn}, \texttt{/predict/lstm}, \texttt{/predict/hybrid}.
+\item Ba mức rủi ro: \textbf{Low} ($<0{,}30$), \textbf{Medium} (0,30--0,60), \textbf{High} ($\ge0{,}60$).
+\item Dashboard Streamlit có 4 phân hệ:
+  \begin{enumerate}
+  \item Tổng quan phân bố rủi ro theo môn
+  \item Danh sách sinh viên ưu tiên can thiệp
+  \item Chẩn đoán từng sinh viên: xu hướng rủi ro, giải thích $\Delta P$, khuyến nghị
+  \item Kết quả thực nghiệm
+  \end{enumerate}
+\item Đóng gói bằng Docker Compose.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Demo}
+\centering
+\Large Demo trực tiếp dashboard\\[4mm]
+\normalsize
+% Có thể thay bằng ảnh chụp: \includegraphics[width=0.9\textwidth]{figures/dashboard.png}
+\texttt{docker compose up} $\rightarrow$ \url{http://localhost:8501}
+\end{frame}
+
+\section{Kết luận}
+\begin{frame}{Kết luận và hướng phát triển}
+\begin{itemize}
+\item LSTM: hiệu chỉnh tốt từ tuần 2, tổng quát được giữa các năm, nhưng \textbf{chỉ ngang} các mô hình đối chứng.
+\item Lý do chọn LSTM là \textbf{lợi ích vận hành}: một mô hình cho mọi tuần, có đường xu hướng rủi ro, xác suất đáng tin cậy.
+\item DBN: kém chính xác hơn nhưng \textbf{giải thích được} từng sinh viên.
+\item Hạn chế: chưa kiểm định thống kê chính thức; ngưỡng click của DBN tính trên toàn bộ mẫu; chưa đánh giá với cố vấn thực tế.
+\item Hướng phát triển: rời rạc hóa chi tiết hơn, cấu trúc 2-TBN, nghiên cứu người dùng với cố vấn học tập.
+\end{itemize}
+\vfill
+\centering
+Mã nguồn: \url{https://github.com/LiQiye2507/IS254.R11}
+\end{frame}
+
+\begin{frame}
+\centering
+\Huge Cảm ơn thầy và các bạn đã lắng nghe!\\[6mm]
+\Large Hỏi \& Đáp
+\end{frame}
+
+\end{document}

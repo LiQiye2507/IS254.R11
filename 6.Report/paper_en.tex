@@ -1,0 +1,263 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+
+\newcommand{\pmv}[1]{{\scriptsize$\pm$#1}}
+
+\begin{document}
+
+\title{Early Warning of At-Risk Students with a Dynamic Bayesian Network and a Masked LSTM: A Decision Support System on OULAD}
+
+\author{
+\IEEEauthorblockN{Bach Ho Bac}
+\IEEEauthorblockA{\textit{University of Information Technology} \\
+\textit{Vietnam National University Ho Chi Minh City}\\
+Ho Chi Minh City, Vietnam \\
+23520086@gm.uit.edu.vn}
+\and
+\IEEEauthorblockN{Dang Cong An}
+\IEEEauthorblockA{\textit{University of Information Technology} \\
+\textit{Vietnam National University Ho Chi Minh City}\\
+Ho Chi Minh City, Vietnam \\
+23520002@gm.uit.edu.vn}
+}
+
+\maketitle
+
+\begin{abstract}
+Identifying students who are likely to fail or withdraw only after mid-term grades are released leaves academic advisors little time to intervene. We build a week-by-week early-warning decision support system (DSS) on the Open University Learning Analytics Dataset (OULAD) and compare two families of models under a leakage-free protocol: a five-tier Dynamic Bayesian Network (DBN) that reasons with incomplete early-semester evidence and explains each prediction, and a masked many-to-many LSTM that produces a risk probability for every week from 1 to 20. Random Forest and Logistic Regression trained on cumulative snapshot features serve as baselines. On 29,915 enrollments evaluated with student-grouped 5-fold cross-validation, the LSTM reaches an AUC-ROC of 0.756, 0.868 and 0.925 at weeks 2, 8 and 16, with an expected calibration error below 0.02 at every checkpoint, whereas the DBN trails it by 0.015--0.053 AUC-ROC on every fold. The LSTM's margin over the baselines, however, is below 0.004 AUC-ROC, and a DBN+LSTM hybrid matches the LSTM. A train-on-2013, test-on-2014 experiment shows that model rankings largely hold across academic years. We therefore justify the design of the DSS by calibration, a single model for all weeks, and the DBN's per-student explanations rather than by accuracy. The system is served through a FastAPI inference service and a Streamlit dashboard that sorts students into three risk tiers with suggested interventions.
+\end{abstract}
+
+\begin{IEEEkeywords}
+learning analytics, early warning system, dynamic Bayesian network, LSTM, decision support system, OULAD
+\end{IEEEkeywords}
+
+\section{Introduction}
+Dropout and course failure are persistent problems in higher education, and especially in online learning, where advisors rarely meet students in person. Most institutions only notice a struggling student after a mid-term or final grade is recorded, which is often too late for an intervention to change the outcome. Virtual learning environments (VLEs), however, record weekly traces such as page clicks and assessment submissions from the first week of the course, so risk could in principle be estimated much earlier.
+
+An early-warning model for advisors has to satisfy three requirements at once. First, it must work when very little evidence is available: at week 2 fewer than 5\% of enrollments have an assessment due. Second, its probabilities must be trustworthy, because the DSS turns them directly into risk tiers. Third, an advisor needs to know \emph{why} a student is flagged in order to choose an intervention. Probabilistic graphical models handle missing evidence and offer explanations naturally, while recurrent networks capture behavioral sequences; which of the two serves a DSS better is an empirical question.
+
+This paper makes the following contributions:
+\begin{itemize}
+\item A leakage-free weekly feature pipeline for OULAD that detects missed assessment deadlines and VLE inactivity up to any week $T$, verified by an automated test.
+\item A five-tier DBN with six temporal slices, learned under tier-ordering constraints, that returns a per-factor explanation $\Delta P$ for each student.
+\item A masked many-to-many LSTM that outputs a calibrated risk probability for every week with a single model.
+\item A controlled comparison against Random Forest and Logistic Regression, with a shared validation set for threshold tuning, paired per-fold differences, calibration metrics and a cross-year (2013$\rightarrow$2014) evaluation.
+\item A deployed DSS (FastAPI + Streamlit) that turns predictions into prioritized lists, risk tiers and suggested interventions.
+\end{itemize}
+
+We test three hypotheses formulated before the experiments. \textbf{H1}: in the earliest weeks ($T\le 2$), the DBN is at least as accurate and more stable than the LSTM. \textbf{H2}: from $T\ge 4$, the LSTM outperforms the DBN in F1 and AUC-ROC. \textbf{H3}: the DBN provides interpretable factor-level explanations. We also ask (\textbf{RQ3}) whether a DBN+LSTM hybrid beats either model alone.
+
+\section{Related Work}
+OULAD was released by Kuzilek \emph{et al.}~\cite{kuzilek2017oulad} and contains demographics, assessment results and daily VLE interactions for 32,593 enrollments in 22 module presentations. It has become a standard benchmark for at-risk prediction. Hlosta \emph{et al.}~\cite{hlosta2017ouroboros} addressed the case where no data from previous presentations is available and trained models within the running course. He \emph{et al.}~\cite{he2015mooc} identified at-risk students in MOOCs week by week with sequentially smoothed logistic regression. Clickstream features alone were shown to be strong predictors by Aljohani \emph{et al.}~\cite{aljohani2019clickstream} using an LSTM, and Waheed \emph{et al.}~\cite{waheed2020vle} reported that deep networks on VLE data outperform logistic regression and SVM baselines.
+
+Bayesian networks have a long history in education, from knowledge tracing~\cite{corbett1994kt} to student modeling. Dynamic Bayesian networks~\cite{murphy2002dbn,koller2009pgm} extend them over time and support inference under partial evidence, which suits early-semester prediction. Many deep learning studies report accuracy only, whereas a DSS also needs calibrated probabilities~\cite{guo2017calibration} and explanations. This work compares both families on accuracy, calibration, temporal generalization and explainability within one deployed system.
+
+\section{Data and Feature Engineering}
+\subsection{Dataset and Label}
+We use all OULAD enrollments except students who unregistered before the course start date, leaving \textbf{29,915 enrollments} of \textbf{26,740 students} in 7 modules and 4 presentations (2013B, 2013J, 2014B, 2014J). The label is \emph{At-risk} $=1$ if the final result is \emph{Fail} or \emph{Withdrawn} and $0$ for \emph{Pass} or \emph{Distinction}, giving a balanced positive rate of 48.57\%. Enrollments with no submission at all (4,101, of which 99.9\% are at risk) are kept, because silent students are exactly those an advisor must find.
+
+\subsection{Leakage-Free Weekly Snapshots}
+For each prediction week $T\in\{1,\dots,20\}$ we compute features using only events dated up to the end of week $T$. Assessment features include the number of submissions, the weighted mean score, late submissions, failed assessments, the score trend and the last score. An assessment whose deadline has passed without a submission is counted as \emph{missed}; this signal is invisible in the raw submission table but is one of the strongest risk indicators. VLE features are weekly click counts and active days. An automated test perturbs every record after week $T$ and checks that the features at week $T$ and the LSTM output at week $T$ do not change.
+
+VLE activity is critical in the early weeks: by the end of week 2, 92.1\% of enrollments have VLE clicks but only 4.5\% have an assessment due. Adding click features improved the AUC-ROC of every model at every week on every fold, by 0.075--0.087 at $T=2$.
+
+\section{Methods}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=3.5mm and 3mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=6mm, inner sep=2pt},
+  arr/.style={-{Stealth[length=2mm]}, thin}]
+\node[box] (raw) {OULAD\\7 CSV files};
+\node[box, right=of raw] (etl) {ETL \&\\weekly snapshots};
+\node[box, right=of etl] (feat) {DBN table\\LSTM tensor};
+\node[box, below=6mm of raw] (dbn) {5-tier DBN};
+\node[box, right=of dbn] (lstm) {Masked LSTM};
+\node[box, right=of lstm] (base) {RF / LR\\baselines};
+\node[box, below=6mm of dbn, xshift=8mm] (hyb) {Hybrid + risk tiers\\+ $\Delta P$ explanation};
+\node[box, right=of hyb] (api) {FastAPI};
+\node[box, right=of api] (ui) {Streamlit\\dashboard};
+\draw[arr] (raw) -- (etl);
+\draw[arr] (etl) -- (feat);
+\draw[arr] (feat.south) -- ++(0,-2mm) -| (dbn.north);
+\draw[arr] (feat.south) -- ++(0,-2mm) -| (lstm.north);
+\draw[arr] (feat.south) -- ++(0,-2mm) -| (base.north);
+\draw[arr] (dbn) -- (hyb);
+\draw[arr] (lstm) -- (hyb);
+\draw[arr] (hyb) -- (api);
+\draw[arr] (api) -- (ui);
+\end{tikzpicture}
+\caption{Architecture of the early-warning DSS. The baselines are used only for benchmarking.}
+\label{fig:arch}
+\end{figure}
+
+Fig.~\ref{fig:arch} shows the overall architecture. All models are implemented in Python with pgmpy~\cite{ankan2015pgmpy}, PyTorch~\cite{paszke2019pytorch} and scikit-learn~\cite{pedregosa2011sklearn}.
+
+\subsection{Five-Tier Dynamic Bayesian Network}
+The DBN organizes discrete variables into five tiers: (1) demographics (gender, age band, disability, region); (2) academic background (highest education, deprivation index group, previous attempts, credits); (3) course context (module and a composite \emph{background readiness} score computed from tiers 1--2 without the label); (4) six temporal slices $S_1,\dots,S_6$ ending at weeks 2, 4, 8, 12, 16 and 20; and (5) the target \emph{at\_risk}. Each slice holds four nodes: assessment performance (no event, missed, $<40$, 40--55, 55--70, $\ge 70$), submission discipline (no event, on time, late, missed), VLE activity (none, or low/medium/high by tercile of non-zero weekly clicks) and a cumulative academic state. Two first-order Markov chains connect consecutive slices: $\textit{state}_{S_{k-1}}\!\rightarrow\!\textit{state}_{S_k}$ and $\textit{click}_{S_{k-1}}\!\rightarrow\!\textit{click}_{S_k}$.
+
+The structure is learned with hill climbing on the BIC score~\cite{schwarz1978bic}, with a maximum in-degree of 4. A tier ordering forbids edges that point from a higher tier, or a later slice, to an earlier one, and the domain backbone above is enforced as required edges. Conditional probability tables are estimated with a BDeu prior (equivalent sample size 15) to avoid zero probabilities. At week $T$, only slices observed by $T$ are entered as evidence and later slices are marginalized by variable elimination, so one network serves every week.
+
+To explain a prediction, we compute for each observed factor $e_i$
+\begin{equation}
+\Delta P_i = P(\textit{at\_risk}=1 \mid \mathbf{e}) - P(\textit{at\_risk}=1 \mid \mathbf{e}\setminus e_i),
+\end{equation}
+i.e., the change in risk caused by removing that piece of evidence. Positive values push the student toward risk.
+
+\subsection{Masked Many-to-Many LSTM}
+Each enrollment is a sequence of 20 weekly vectors with 18 channels: five in-week assessment signals (submitted, due, missed, score, late), ten cumulative assessment statistics, and three VLE signals (weekly clicks, active days, cumulative clicks). Static attributes (seven categorical, one-hot encoded, and two numeric) are projected to a 32-dimensional embedding that is concatenated both to every LSTM input step and to every hidden state before the output head. The network is a unidirectional 2-layer LSTM~\cite{hochreiter1997lstm} with 64 hidden units and dropout 0.25, followed by a 48-unit head that emits one logit per week. Because the LSTM is causal, the output at week $T$ depends only on weeks $1..T$.
+
+The model is trained with a class-weighted binary cross-entropy summed over all weeks. A mask removes the weeks after a student has unregistered, and the six checkpoint weeks receive a weight of 1.5. We use AdamW (learning rate $1.5\times10^{-3}$), gradient clipping at 1.0, at most 28 epochs, and early stopping (patience 5) on the mean validation AUC-ROC over the checkpoint weeks.
+
+\subsection{Baselines and Hybrid}
+Logistic Regression ($C=1$) and Random Forest~\cite{breiman2001rf} (200 trees, depth 12), both with balanced class weights, are trained separately for each week on the cumulative snapshot features. The hybrid model averages the two probabilistic models, $P_{\mathrm{hyb}} = a\,P_{\mathrm{DBN}} + (1-a)\,P_{\mathrm{LSTM}}$, with $a\in\{0,0.1,\dots,1\}$ chosen per week by validation AUC-ROC.
+
+\subsection{Evaluation Protocol}
+We use 5-fold \emph{StratifiedGroupKFold} grouped by student, so no student appears in both training and test data. In each fold, 15\% of the training students form a shared validation set. This set is used for LSTM early stopping, for the hybrid weight, and for choosing an F1-maximizing decision threshold (grid 0.20--0.80, step 0.01) \emph{for every model}, so that F1, recall and accuracy are compared fairly. We report accuracy, precision, recall, F1, AUC-ROC, AUC-PR, the Brier score and the expected calibration error (ECE, 10 bins)~\cite{guo2017calibration} at $T\in\{2,4,8,12,16,20\}$, together with paired per-fold differences. Structure learning depends on variable order, so all runs fix \texttt{PYTHONHASHSEED=0} for reproducibility.
+
+\section{Results}
+\begin{table*}[t]
+\caption{5-fold cross-validation results (mean \pmv{std}) at weeks 2, 8 and 16. Best AUC-ROC per week in bold.}
+\label{tab:main}
+\centering
+\footnotesize
+\begin{tabular}{c l c c c c c c c}
+\toprule
+Week & Model & Accuracy & Precision & Recall & F1 & AUC-ROC & AUC-PR & ECE \\
+\midrule
+\multirow{5}{*}{$T=2$}
+ & DBN (5-tier)  & .608\pmv{.023} & .566\pmv{.022} & .854\pmv{.052} & .679\pmv{.003} & .708\pmv{.013} & .696\pmv{.020} & .053\pmv{.007} \\
+ & Masked LSTM   & .651\pmv{.023} & .605\pmv{.025} & .829\pmv{.049} & .698\pmv{.004} & .756\pmv{.009} & .752\pmv{.012} & .017\pmv{.006} \\
+ & Hybrid        & .648\pmv{.019} & .599\pmv{.020} & .840\pmv{.038} & .699\pmv{.004} & .757\pmv{.009} & .752\pmv{.013} & .023\pmv{.011} \\
+ & Random Forest & .657\pmv{.018} & .612\pmv{.023} & .811\pmv{.040} & .697\pmv{.007} & .753\pmv{.011} & .750\pmv{.014} & .036\pmv{.008} \\
+ & Logistic Reg. & .654\pmv{.024} & .607\pmv{.027} & .828\pmv{.046} & .699\pmv{.003} & \textbf{.758}\pmv{.008} & .753\pmv{.014} & .019\pmv{.004} \\
+\midrule
+\multirow{5}{*}{$T=8$}
+ & DBN (5-tier)  & .736\pmv{.008} & .726\pmv{.018} & .737\pmv{.024} & .731\pmv{.007} & .818\pmv{.006} & .839\pmv{.006} & .048\pmv{.006} \\
+ & Masked LSTM   & .784\pmv{.008} & .785\pmv{.022} & .766\pmv{.019} & .775\pmv{.006} & .868\pmv{.005} & .884\pmv{.004} & .018\pmv{.006} \\
+ & Hybrid        & .781\pmv{.012} & .770\pmv{.034} & .786\pmv{.032} & .777\pmv{.004} & \textbf{.869}\pmv{.005} & .884\pmv{.004} & .018\pmv{.004} \\
+ & Random Forest & .775\pmv{.009} & .758\pmv{.025} & .790\pmv{.024} & .773\pmv{.005} & .865\pmv{.007} & .882\pmv{.006} & .023\pmv{.005} \\
+ & Logistic Reg. & .776\pmv{.011} & .766\pmv{.027} & .778\pmv{.024} & .771\pmv{.006} & .863\pmv{.005} & .878\pmv{.005} & .013\pmv{.004} \\
+\midrule
+\multirow{5}{*}{$T=16$}
+ & DBN (5-tier)  & .828\pmv{.005} & .825\pmv{.019} & .821\pmv{.020} & .823\pmv{.003} & .907\pmv{.003} & .922\pmv{.002} & .018\pmv{.004} \\
+ & Masked LSTM   & .845\pmv{.010} & .851\pmv{.032} & .826\pmv{.022} & .838\pmv{.006} & .925\pmv{.003} & .936\pmv{.003} & .018\pmv{.006} \\
+ & Hybrid        & .844\pmv{.014} & .853\pmv{.047} & .826\pmv{.036} & .837\pmv{.008} & \textbf{.925}\pmv{.003} & .937\pmv{.003} & .018\pmv{.004} \\
+ & Random Forest & .840\pmv{.011} & .850\pmv{.049} & .820\pmv{.039} & .833\pmv{.005} & .922\pmv{.004} & .934\pmv{.003} & .018\pmv{.004} \\
+ & Logistic Reg. & .836\pmv{.008} & .844\pmv{.031} & .815\pmv{.025} & .828\pmv{.004} & .917\pmv{.005} & .928\pmv{.003} & .018\pmv{.003} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/auc_ece_by_week.pdf}
+\caption{AUC-ROC and ECE versus prediction week (mean $\pm$ std over 5 folds).}
+\label{fig:curves}
+\end{figure*}
+
+Table~\ref{tab:main} reports the main results at the three checkpoint weeks, and Fig.~\ref{fig:curves} shows the full curves over $T\in\{2,4,8,12,16,20\}$. All models improve steadily as evidence accumulates, from an AUC-ROC of about 0.71--0.76 at week 2 to 0.93--0.95 at week 20.
+
+\subsection{H1: DBN versus LSTM in the Earliest Weeks}
+H1 is \textbf{not supported}. At $T=2$ the DBN is lower than the LSTM by $0.048\pm0.014$ AUC-ROC and $0.019\pm0.004$ F1, on all 5 folds. Its across-fold standard deviation is also larger on 4 of 6 metrics. Its higher recall (0.854) comes with the lowest precision and accuracy, which reflects a more liberal threshold rather than better discrimination. We attribute the gap to two design choices. Discretizing clicks into only four levels loses information. In addition, early evidence must pass through five unobserved future click nodes before reaching \emph{at\_risk}, whose four parent slots are already taken by required edges, so the early signal is diluted.
+
+\subsection{H2: LSTM from Week 4 Onward}
+H2 is \textbf{supported}: the LSTM beats the DBN in both AUC-ROC and F1 on 5/5 folds at every $T\ge4$. The margin peaks at $T=4$--$8$ (+0.050--0.053 AUC-ROC) and narrows to +0.015 at $T=20$. However, the claimed reason, learning complex behavioral sequences, is only weakly supported. The LSTM exceeds Random Forest, which sees only cumulative features, on 3--5 of 5 folds, but always by less than 0.004 AUC-ROC, and the F1 values are within $\pm0.005$. Two explanations fit. Eleven of the 18 LSTM channels are themselves cumulative statistics, and assessments are sparse, with on average only 4.4 assessments due by week 20.
+
+\subsection{Calibration}
+Because the DSS maps probabilities to tiers, calibration matters. The LSTM and the hybrid keep ECE below 0.023 at every week and have the lowest or near-lowest Brier score. The DBN is miscalibrated in the first half of the course (ECE 0.038--0.062 at $T=2$--12), consistent with its posterior being pulled toward the prior when evidence is scarce, but it becomes the best calibrated model at $T=16$--20. Optimal thresholds are below 0.5 early (0.34--0.42 at $T=2$) and rise to 0.43--0.53 at $T=20$.
+
+\subsection{RQ3: Hybrid Model}
+The DBN weight selected on validation is only 0--0.3, so the hybrid is almost identical to the LSTM. Its gain is at most +0.001 AUC-ROC, consistent across folds at $T=2,16,20$ but of no practical relevance. The initial design assumed a DBN weight of 0.6 for $T\le2$, which the data contradicts, so the deployed system reads the weights selected on validation instead.
+
+\subsection{Temporal Generalization (2013$\rightarrow$2014)}
+\begin{table}[t]
+\caption{AUC-ROC when training on 2013 and testing on 2014 presentations. Best per week in bold.}
+\label{tab:temporal}
+\centering
+\footnotesize
+\begin{tabular}{c c c c c c}
+\toprule
+$T$ & DBN & LSTM & Hybrid & RF & LR \\
+\midrule
+2  & .707 & .751 & .753 & .752 & \textbf{.754} \\
+4  & .754 & .779 & \textbf{.781} & .780 & .771 \\
+8  & .842 & .842 & .847 & .842 & \textbf{.859} \\
+12 & .859 & \textbf{.885} & .885 & .870 & .877 \\
+16 & .904 & .917 & \textbf{.919} & .908 & .912 \\
+20 & .921 & .941 & \textbf{.942} & .938 & .939 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cross-validation mixes presentations, whereas a deployed system must use past cohorts to predict future ones. We therefore train on 12,555 enrollments from 2013 and test on 13,389 enrollments from 2014, excluding module CCC, which exists only in 2014 (Table~\ref{tab:temporal}). The LSTM and the hybrid lose less than 0.01 AUC-ROC at $T=2$ and $T\ge12$. Losses are largest at $T=4$--8 (about 0.02--0.03 for LSTM, hybrid and RF). The DBN barely changes and even improves at $T=8$, which suggests that coarse discretization is robust to distribution shift. The model ranking is largely preserved. This is a single split with half the training data of cross-validation, so it mixes temporal shift with reduced data.
+
+\subsection{H3: Explanations}
+\begin{table}[t]
+\caption{DBN explanation for one student (module AAA, 2013J) at $T=8$: $P(\textit{at\_risk})=0.909$, tier \emph{High}; actual outcome \emph{Withdrawn}.}
+\label{tab:explain}
+\centering
+\footnotesize
+\begin{tabular}{l l r}
+\toprule
+Factor & Value & $\Delta P$ \\
+\midrule
+VLE activity, weeks 5--8 & none & +16.3\% \\
+Module & AAA & $-6.9$\% \\
+Age band & 35--55 & +0.6\% \\
+Highest education & A level or equiv. & +0.4\% \\
+Deprivation (IMD) group & 60--100\% & +0.2\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+H3 is \textbf{supported qualitatively}. Table~\ref{tab:explain} shows an example: four weeks with no VLE activity raise the risk most, while module AAA, which has the lowest at-risk rate of the seven modules (29\%), lowers it. $\Delta P$ is a model-based attribution, not an interventional causal effect. It depends on which other evidence is present, so correlated factors can mask each other.
+
+\section{Decision Support System}
+The DSS exposes REST endpoints (\texttt{/cohort/overview}, \texttt{/predict/dbn}, \texttt{/predict/lstm}, \texttt{/predict/hybrid}) through FastAPI and a Streamlit dashboard for advisors, both packaged with Docker Compose. Probabilities are mapped to three tiers: \emph{Low} ($<0.30$), \emph{Medium} (0.30--0.60) and \emph{High} ($\ge0.60$). The dashboard has four modules: (i) a cohort overview of the tier distribution by module at the selected week; (ii) a prioritized intervention list; (iii) a student diagnosis page with the weekly risk trajectory, the DBN $\Delta P$ explanation and rule-based intervention suggestions; and (iv) the benchmark results. Because the LSTM produces a probability for every week, the advisor sees a risk trend rather than isolated snapshots.
+
+% Optional: add a dashboard screenshot as figures/dashboard.png and uncomment.
+% \begin{figure}[t]
+% \centering
+% \includegraphics[width=\columnwidth]{figures/dashboard.png}
+% \caption{Student diagnosis page of the DSS dashboard.}
+% \label{fig:dashboard}
+% \end{figure}
+
+\section{Discussion and Limitations}
+\begin{table}[t]
+\caption{Summary of hypotheses.}
+\label{tab:hyp}
+\centering
+\footnotesize
+\begin{tabular}{p{0.38\columnwidth} p{0.14\columnwidth} p{0.32\columnwidth}}
+\toprule
+Hypothesis & Verdict & Main evidence \\
+\midrule
+H1: DBN $\ge$ LSTM at $T\le2$ & Not supported & DBN lower AUC-ROC and F1 on 5/5 folds \\
+H2: LSTM $>$ DBN at $T\ge4$ & Supported & 5/5 folds at every $T\ge4$ \\
+\quad reason: sequence learning & Weak & LSTM $-$ RF $<0.004$ AUC-ROC \\
+H3: DBN explains factors & Supported (qualitative) & per-student $\Delta P$ \\
+RQ3: Hybrid $>$ each model & On par with LSTM & DBN weight 0--0.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:hyp} summarizes the findings. Our results suggest that on OULAD, strong cumulative features carry most of the predictive signal. The choice of the LSTM as the main predictor is therefore justified by operational benefits rather than by accuracy: one model for all weeks, a risk trajectory per student, and good calibration. The DBN contributes explanations, not accuracy. Several limitations apply. Five folds give consistent evidence but are not a formal statistical test, so differences below 0.005 AUC-ROC should be treated as ties. The DBN's click tercile cut-points were computed on the full sample; they do not use labels, but should be recomputed per training fold. Each model uses one fixed hyperparameter setting. The explanations have not been evaluated with real advisors.
+
+\section{Conclusion}
+We presented a leakage-free, week-by-week early-warning DSS on OULAD that combines a five-tier DBN and a masked LSTM. The LSTM is well calibrated from week 2 and generalizes across academic years, but it performs on par with strong tabular baselines. The DBN is less accurate, especially early, yet provides per-student explanations that advisors can act on. Future work includes finer discretization and a 2-TBN structure for the DBN, per-fold discretization, formal significance testing, and a user study with academic advisors. Code and results are available at \url{https://github.com/LiQiye2507/IS254.R11}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

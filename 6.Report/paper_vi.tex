@@ -1,0 +1,266 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage[vietnamese]{babel}
+\usepackage{tgtermes}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,babel}
+
+\newcommand{\pmv}[1]{{\scriptsize$\pm$#1}}
+\renewcommand{\IEEEkeywordsname}{Từ khóa}
+
+\begin{document}
+
+\title{Cảnh báo sớm sinh viên có nguy cơ học tập bằng Mạng Bayesian động và LSTM có mặt nạ: Hệ hỗ trợ ra quyết định trên dữ liệu OULAD}
+
+\author{
+\IEEEauthorblockN{Bạch Hồ Bắc}
+\IEEEauthorblockA{\textit{Trường Đại học Công nghệ Thông tin} \\
+\textit{Đại học Quốc gia Thành phố Hồ Chí Minh}\\
+TP. Hồ Chí Minh, Việt Nam \\
+23520086@gm.uit.edu.vn}
+\and
+\IEEEauthorblockN{Đặng Công An}
+\IEEEauthorblockA{\textit{Trường Đại học Công nghệ Thông tin} \\
+\textit{Đại học Quốc gia Thành phố Hồ Chí Minh}\\
+TP. Hồ Chí Minh, Việt Nam \\
+23520002@gm.uit.edu.vn}
+}
+
+\maketitle
+
+\begin{abstract}
+Nếu chỉ phát hiện sinh viên có nguy cơ rớt môn hoặc bỏ học sau khi đã có điểm giữa kỳ, cố vấn học tập sẽ còn rất ít thời gian để can thiệp. Chúng tôi xây dựng một hệ hỗ trợ ra quyết định (DSS) cảnh báo sớm theo từng tuần trên bộ dữ liệu Open University Learning Analytics Dataset (OULAD) và so sánh hai nhóm mô hình theo một quy trình không rò rỉ thông tin tương lai. Nhóm thứ nhất là Mạng Bayesian động (DBN) 5 tầng: mô hình này suy luận được khi bằng chứng đầu kỳ còn thiếu và giải thích được từng dự đoán. Nhóm thứ hai là mạng LSTM nhiều-đến-nhiều có mặt nạ, cho ra xác suất rủi ro ở mọi tuần từ 1 đến 20. Random Forest và Logistic Regression huấn luyện trên đặc trưng tích lũy được dùng làm mô hình đối chứng. Trên 29.915 lượt đăng ký, đánh giá bằng kiểm định chéo 5-fold chia theo sinh viên, LSTM đạt AUC-ROC 0,756, 0,868 và 0,925 tại các tuần 2, 8 và 16, với sai số hiệu chỉnh kỳ vọng (ECE) dưới 0,02 ở mọi mốc tuần. DBN thấp hơn LSTM từ 0,015 đến 0,053 AUC-ROC trên mọi fold. Tuy vậy, LSTM chỉ hơn các mô hình đối chứng dưới 0,004 AUC-ROC, còn mô hình lai DBN+LSTM cho kết quả ngang LSTM. Thí nghiệm học trên dữ liệu năm 2013 và kiểm tra trên năm 2014 cho thấy thứ hạng giữa các mô hình gần như được giữ nguyên. Vì vậy, thiết kế DSS được lập luận dựa trên độ hiệu chỉnh xác suất, việc dùng một mô hình duy nhất cho mọi tuần và khả năng giải thích theo từng sinh viên của DBN, thay vì dựa trên độ chính xác. Hệ thống được triển khai qua dịch vụ suy luận FastAPI và dashboard Streamlit, phân sinh viên thành ba mức rủi ro kèm khuyến nghị can thiệp.
+\end{abstract}
+
+\begin{IEEEkeywords}
+phân tích học tập, hệ thống cảnh báo sớm, mạng Bayesian động, LSTM, hệ hỗ trợ ra quyết định, OULAD
+\end{IEEEkeywords}
+
+\section{Giới thiệu}
+Bỏ học và rớt môn là những vấn đề kéo dài trong giáo dục đại học, nhất là ở hình thức học trực tuyến, nơi cố vấn hiếm khi gặp trực tiếp sinh viên. Phần lớn cơ sở đào tạo chỉ nhận ra một sinh viên gặp khó khăn sau khi đã có điểm giữa kỳ hoặc cuối kỳ, và khi đó can thiệp thường đã quá muộn. Trong khi đó, hệ thống quản lý học tập (LMS) ghi nhận các dấu vết theo tuần, như lượt truy cập và việc nộp bài, ngay từ tuần đầu của khóa học. Vì vậy, về nguyên tắc có thể ước lượng rủi ro sớm hơn nhiều.
+
+Một mô hình cảnh báo sớm phục vụ cố vấn học tập phải đáp ứng đồng thời ba yêu cầu. Thứ nhất, mô hình phải hoạt động được khi có rất ít bằng chứng: đến tuần 2, chưa đến 5\% lượt đăng ký có bài đánh giá đến hạn. Thứ hai, xác suất mô hình đưa ra phải đáng tin cậy, vì DSS dùng trực tiếp xác suất này để chia mức rủi ro. Thứ ba, cố vấn cần biết \emph{vì sao} sinh viên bị cảnh báo thì mới chọn được cách can thiệp. Mô hình đồ thị xác suất xử lý tự nhiên được bằng chứng còn thiếu và cho lời giải thích, còn mạng hồi quy thì nắm bắt được chuỗi hành vi. Nhóm nào phục vụ DSS tốt hơn là một câu hỏi cần trả lời bằng thực nghiệm.
+
+Bài báo có các đóng góp sau:
+\begin{itemize}
+\item Quy trình tạo đặc trưng theo tuần trên OULAD không rò rỉ thông tin tương lai: phát hiện bài bỏ nộp quá hạn và tình trạng không truy cập LMS đến tuần $T$ bất kỳ, có kiểm thử tự động.
+\item Một DBN 5 tầng gồm 6 lát cắt thời gian, học cấu trúc dưới ràng buộc thứ tự tầng, trả về giải thích $\Delta P$ theo từng yếu tố cho mỗi sinh viên.
+\item Một mạng LSTM nhiều-đến-nhiều có mặt nạ, dùng một mô hình duy nhất để cho xác suất rủi ro đã hiệu chỉnh ở mọi tuần.
+\item Một so sánh có kiểm soát với Random Forest và Logistic Regression: dùng chung tập Validation để chọn ngưỡng, so sánh hiệu số theo từng fold, đo độ hiệu chỉnh và kiểm tra tổng quát giữa các năm (2013$\rightarrow$2014).
+\item Một DSS đã triển khai (FastAPI + Streamlit), chuyển kết quả dự đoán thành danh sách ưu tiên, mức rủi ro và khuyến nghị can thiệp.
+\end{itemize}
+
+Chúng tôi kiểm chứng ba giả thuyết được đặt ra trước khi làm thực nghiệm. \textbf{H1}: ở các tuần đầu ($T\le 2$), DBN chính xác ít nhất bằng và ổn định hơn LSTM. \textbf{H2}: từ $T\ge 4$, LSTM có F1 và AUC-ROC cao hơn DBN. \textbf{H3}: DBN giải thích được ảnh hưởng của từng yếu tố. Ngoài ra, chúng tôi đặt câu hỏi (\textbf{RQ3}): mô hình lai DBN+LSTM có tốt hơn từng mô hình riêng lẻ hay không.
+
+\section{Các nghiên cứu liên quan}
+OULAD được Kuzilek và cộng sự~\cite{kuzilek2017oulad} công bố, gồm thông tin nhân khẩu học, kết quả đánh giá và tương tác LMS hằng ngày của 32.593 lượt đăng ký thuộc 22 lớp môn học. Bộ dữ liệu này đã trở thành chuẩn so sánh phổ biến cho bài toán dự đoán sinh viên có nguy cơ. Hlosta và cộng sự~\cite{hlosta2017ouroboros} giải quyết trường hợp không có dữ liệu từ các khóa trước bằng cách huấn luyện mô hình ngay trong khóa học đang diễn ra. He và cộng sự~\cite{he2015mooc} xác định sinh viên có nguy cơ theo từng tuần trên MOOC bằng hồi quy logistic có làm trơn theo thời gian. Aljohani và cộng sự~\cite{aljohani2019clickstream} cho thấy chỉ riêng dữ liệu clickstream đã là yếu tố dự báo mạnh khi dùng LSTM. Waheed và cộng sự~\cite{waheed2020vle} báo cáo mạng học sâu trên dữ liệu LMS vượt hồi quy logistic và SVM.
+
+Mạng Bayesian có lịch sử lâu dài trong giáo dục, từ mô hình truy vết kiến thức (knowledge tracing)~\cite{corbett1994kt} đến mô hình hóa người học. Mạng Bayesian động~\cite{murphy2002dbn,koller2009pgm} mở rộng mạng Bayesian theo thời gian và hỗ trợ suy luận khi bằng chứng chưa đầy đủ, nên phù hợp với dự đoán đầu kỳ. Nhiều nghiên cứu học sâu chỉ báo cáo độ chính xác, trong khi DSS còn cần xác suất được hiệu chỉnh tốt~\cite{guo2017calibration} và lời giải thích. Bài báo này so sánh hai nhóm mô hình về độ chính xác, độ hiệu chỉnh, khả năng tổng quát theo thời gian và khả năng giải thích, trong cùng một hệ thống đã triển khai.
+
+\section{Dữ liệu và xây dựng đặc trưng}
+\subsection{Bộ dữ liệu và nhãn}
+Chúng tôi dùng toàn bộ lượt đăng ký trong OULAD, trừ các sinh viên hủy đăng ký trước ngày bắt đầu khóa học. Kết quả còn \textbf{29.915 lượt đăng ký} của \textbf{26.740 sinh viên}, thuộc 7 môn học và 4 kỳ học (2013B, 2013J, 2014B, 2014J). Nhãn \emph{At-risk} $=1$ nếu kết quả cuối kỳ là \emph{Fail} hoặc \emph{Withdrawn}, và bằng $0$ nếu là \emph{Pass} hoặc \emph{Distinction}. Tỷ lệ nhãn dương là 48,57\%, tức dữ liệu khá cân bằng. Các lượt đăng ký không nộp bài nào (4.101 lượt, trong đó 99,9\% có nguy cơ) vẫn được giữ lại, vì những sinh viên ``im lặng'' này chính là đối tượng cố vấn cần tìm ra.
+
+\subsection{Ảnh chụp đặc trưng theo tuần không rò rỉ}
+Với mỗi tuần dự báo $T\in\{1,\dots,20\}$, đặc trưng chỉ được tính từ các sự kiện xảy ra đến hết tuần $T$. Đặc trưng về bài đánh giá gồm số bài đã nộp, điểm trung bình có trọng số, số bài nộp trễ, số bài trượt, xu hướng điểm và điểm gần nhất. Bài đánh giá đã qua hạn mà chưa nộp được tính là \emph{bỏ nộp}. Tín hiệu này không xuất hiện trong bảng nộp bài gốc nhưng là một trong những chỉ báo rủi ro mạnh nhất. Đặc trưng LMS gồm số click và số ngày truy cập mỗi tuần. Một kiểm thử tự động thay đổi mọi bản ghi sau tuần $T$, rồi xác nhận rằng đặc trưng tại tuần $T$ và đầu ra LSTM tại tuần $T$ không đổi.
+
+Hoạt động trên LMS đặc biệt quan trọng ở đầu kỳ: đến hết tuần 2, 92,1\% lượt đăng ký đã có click, nhưng chỉ 4,5\% có bài đánh giá đến hạn. Bổ sung đặc trưng click làm tăng AUC-ROC của mọi mô hình, ở mọi mốc tuần, trên mọi fold; mức tăng tại $T=2$ là 0,075--0,087.
+
+\section{Phương pháp}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=3.5mm and 3mm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=6mm, inner sep=2pt},
+  arr/.style={-{Stealth[length=2mm]}, thin}]
+\node[box] (raw) {OULAD\\7 file CSV};
+\node[box, right=of raw] (etl) {ETL \&\\đặc trưng theo tuần};
+\node[box, right=of etl] (feat) {Bảng DBN\\Tensor LSTM};
+\node[box, below=6mm of raw] (dbn) {DBN 5 tầng};
+\node[box, right=of dbn] (lstm) {LSTM có mặt nạ};
+\node[box, right=of lstm] (base) {RF / LR\\đối chứng};
+\node[box, below=6mm of dbn, xshift=8mm] (hyb) {Hybrid + mức rủi ro\\+ giải thích $\Delta P$};
+\node[box, right=of hyb] (api) {FastAPI};
+\node[box, right=of api] (ui) {Dashboard\\Streamlit};
+\draw[arr] (raw) -- (etl);
+\draw[arr] (etl) -- (feat);
+\draw[arr] (feat.south) -- ++(0,-2mm) -| (dbn.north);
+\draw[arr] (feat.south) -- ++(0,-2mm) -| (lstm.north);
+\draw[arr] (feat.south) -- ++(0,-2mm) -| (base.north);
+\draw[arr] (dbn) -- (hyb);
+\draw[arr] (lstm) -- (hyb);
+\draw[arr] (hyb) -- (api);
+\draw[arr] (api) -- (ui);
+\end{tikzpicture}
+\caption{Kiến trúc DSS cảnh báo sớm. Mô hình đối chứng chỉ dùng để so sánh hiệu năng.}
+\label{fig:arch}
+\end{figure}
+
+Hình~\ref{fig:arch} trình bày kiến trúc tổng thể. Mọi mô hình được cài đặt bằng Python với pgmpy~\cite{ankan2015pgmpy}, PyTorch~\cite{paszke2019pytorch} và scikit-learn~\cite{pedregosa2011sklearn}.
+
+\subsection{Mạng Bayesian động 5 tầng}
+DBN tổ chức các biến rời rạc thành 5 tầng: (1) nhân khẩu học (giới tính, nhóm tuổi, khuyết tật, vùng); (2) nền tảng học vấn (trình độ cao nhất, nhóm chỉ số khó khăn IMD, số lần học lại, số tín chỉ); (3) bối cảnh môn học (mã môn và biến tổng hợp \emph{mức sẵn sàng nền tảng}, tính từ tầng 1--2, không dùng nhãn); (4) 6 lát cắt thời gian $S_1,\dots,S_6$, kết thúc lần lượt ở tuần 2, 4, 8, 12, 16 và 20; và (5) biến đích \emph{at\_risk}. Mỗi lát cắt có 4 nút: kết quả đánh giá (chưa có, bỏ nộp, $<40$, 40--55, 55--70, $\ge 70$), tính kỷ luật nộp bài (chưa có, đúng hạn, trễ, bỏ nộp), mức truy cập LMS (không truy cập, hoặc thấp/trung bình/cao theo tam phân vị của số click khác 0) và trạng thái học tập tích lũy. Hai chuỗi Markov bậc 1 nối các lát cắt liên tiếp: $\textit{state}_{S_{k-1}}\!\rightarrow\!\textit{state}_{S_k}$ và $\textit{click}_{S_{k-1}}\!\rightarrow\!\textit{click}_{S_k}$.
+
+Cấu trúc mạng được học bằng thuật toán leo đồi (hill climbing) với điểm BIC~\cite{schwarz1978bic}, số cha tối đa là 4. Ràng buộc thứ tự tầng cấm các cạnh đi từ tầng cao hơn, hoặc từ lát cắt sau, về tầng hay lát cắt trước. Phần xương sống theo tri thức miền nêu trên được đặt làm các cạnh bắt buộc. Bảng xác suất có điều kiện được ước lượng với tiên nghiệm BDeu (cỡ mẫu tương đương 15) để tránh xác suất bằng 0. Tại tuần $T$, chỉ các lát cắt đã quan sát được đến $T$ được đưa vào làm bằng chứng; các lát cắt tương lai được lấy biên bằng thuật toán khử biến (variable elimination). Nhờ đó, một mạng duy nhất phục vụ được mọi tuần.
+
+Để giải thích một dự đoán, với mỗi yếu tố quan sát được $e_i$ chúng tôi tính
+\begin{equation}
+\Delta P_i = P(\textit{at\_risk}=1 \mid \mathbf{e}) - P(\textit{at\_risk}=1 \mid \mathbf{e}\setminus e_i),
+\end{equation}
+tức là mức thay đổi rủi ro khi bỏ bằng chứng đó ra khỏi truy vấn. Giá trị dương nghĩa là yếu tố này đẩy sinh viên về phía có nguy cơ.
+
+\subsection{LSTM nhiều-đến-nhiều có mặt nạ}
+Mỗi lượt đăng ký được biểu diễn thành một chuỗi 20 vectơ theo tuần, mỗi vectơ có 18 kênh: 5 tín hiệu đánh giá trong tuần (đã nộp, đến hạn, bỏ nộp, điểm, nộp trễ), 10 thống kê đánh giá tích lũy và 3 tín hiệu LMS (click trong tuần, số ngày truy cập, tổng click tích lũy). Các thuộc tính tĩnh (7 biến phân loại mã hóa one-hot và 2 biến số) được chiếu thành vectơ nhúng 32 chiều, rồi ghép vào đầu vào ở mọi bước của LSTM và vào trạng thái ẩn trước tầng đầu ra. Mạng gồm 2 lớp LSTM một chiều~\cite{hochreiter1997lstm}, 64 đơn vị ẩn, dropout 0,25, theo sau là một tầng đầu ra 48 đơn vị cho một logit mỗi tuần. Vì LSTM có tính nhân quả, đầu ra tại tuần $T$ chỉ phụ thuộc vào các tuần $1..T$.
+
+Mô hình được huấn luyện bằng hàm mất mát entropy chéo nhị phân có trọng số lớp, cộng trên mọi tuần. Mặt nạ loại bỏ các tuần sau khi sinh viên đã hủy đăng ký, và 6 tuần mốc đánh giá được nhân trọng số 1,5. Quá trình tối ưu dùng AdamW (tốc độ học $1{,}5\times10^{-3}$), cắt gradient ở 1,0, tối đa 28 epoch, và dừng sớm (patience 5) theo AUC-ROC trung bình trên tập Validation tại các tuần mốc.
+
+\subsection{Mô hình đối chứng và mô hình lai}
+Logistic Regression ($C=1$) và Random Forest~\cite{breiman2001rf} (200 cây, độ sâu 12), đều dùng trọng số lớp cân bằng, được huấn luyện riêng cho từng tuần trên đặc trưng tích lũy. Mô hình lai lấy trung bình có trọng số hai mô hình xác suất, $P_{\mathrm{hyb}} = a\,P_{\mathrm{DBN}} + (1-a)\,P_{\mathrm{LSTM}}$, với $a\in\{0;0{,}1;\dots;1\}$ được chọn cho từng tuần theo AUC-ROC trên tập Validation.
+
+\subsection{Quy trình đánh giá}
+Chúng tôi dùng kiểm định chéo 5-fold \emph{StratifiedGroupKFold} chia theo sinh viên, nên không sinh viên nào xuất hiện ở cả tập huấn luyện lẫn tập kiểm tra. Trong mỗi fold, 15\% sinh viên của tập huấn luyện được tách làm tập Validation dùng chung. Tập này được dùng để dừng sớm LSTM, chọn trọng số mô hình lai và chọn ngưỡng phân loại tối đa hóa F1 (lưới 0,20--0,80, bước 0,01) \emph{cho mọi mô hình}, để các so sánh về F1, Recall và Accuracy được công bằng. Chúng tôi báo cáo Accuracy, Precision, Recall, F1, AUC-ROC, AUC-PR, điểm Brier và sai số hiệu chỉnh kỳ vọng (ECE, 10 khoảng)~\cite{guo2017calibration} tại $T\in\{2,4,8,12,16,20\}$, kèm hiệu số theo từng fold. Kết quả học cấu trúc phụ thuộc thứ tự duyệt biến, nên mọi lần chạy đều cố định \texttt{PYTHONHASHSEED=0} để có thể lặp lại.
+
+\section{Kết quả}
+\begin{table*}[t]
+\caption{Kết quả kiểm định chéo 5-fold (trung bình \pmv{độ lệch chuẩn}) tại các tuần 2, 8 và 16. AUC-ROC cao nhất mỗi tuần được in đậm.}
+\label{tab:main}
+\centering
+\footnotesize
+\begin{tabular}{c l c c c c c c c}
+\toprule
+Tuần & Mô hình & Accuracy & Precision & Recall & F1 & AUC-ROC & AUC-PR & ECE \\
+\midrule
+\multirow{5}{*}{$T=2$}
+ & DBN (5 tầng)  & .608\pmv{.023} & .566\pmv{.022} & .854\pmv{.052} & .679\pmv{.003} & .708\pmv{.013} & .696\pmv{.020} & .053\pmv{.007} \\
+ & LSTM mặt nạ   & .651\pmv{.023} & .605\pmv{.025} & .829\pmv{.049} & .698\pmv{.004} & .756\pmv{.009} & .752\pmv{.012} & .017\pmv{.006} \\
+ & Hybrid        & .648\pmv{.019} & .599\pmv{.020} & .840\pmv{.038} & .699\pmv{.004} & .757\pmv{.009} & .752\pmv{.013} & .023\pmv{.011} \\
+ & Random Forest & .657\pmv{.018} & .612\pmv{.023} & .811\pmv{.040} & .697\pmv{.007} & .753\pmv{.011} & .750\pmv{.014} & .036\pmv{.008} \\
+ & Logistic Reg. & .654\pmv{.024} & .607\pmv{.027} & .828\pmv{.046} & .699\pmv{.003} & \textbf{.758}\pmv{.008} & .753\pmv{.014} & .019\pmv{.004} \\
+\midrule
+\multirow{5}{*}{$T=8$}
+ & DBN (5 tầng)  & .736\pmv{.008} & .726\pmv{.018} & .737\pmv{.024} & .731\pmv{.007} & .818\pmv{.006} & .839\pmv{.006} & .048\pmv{.006} \\
+ & LSTM mặt nạ   & .784\pmv{.008} & .785\pmv{.022} & .766\pmv{.019} & .775\pmv{.006} & .868\pmv{.005} & .884\pmv{.004} & .018\pmv{.006} \\
+ & Hybrid        & .781\pmv{.012} & .770\pmv{.034} & .786\pmv{.032} & .777\pmv{.004} & \textbf{.869}\pmv{.005} & .884\pmv{.004} & .018\pmv{.004} \\
+ & Random Forest & .775\pmv{.009} & .758\pmv{.025} & .790\pmv{.024} & .773\pmv{.005} & .865\pmv{.007} & .882\pmv{.006} & .023\pmv{.005} \\
+ & Logistic Reg. & .776\pmv{.011} & .766\pmv{.027} & .778\pmv{.024} & .771\pmv{.006} & .863\pmv{.005} & .878\pmv{.005} & .013\pmv{.004} \\
+\midrule
+\multirow{5}{*}{$T=16$}
+ & DBN (5 tầng)  & .828\pmv{.005} & .825\pmv{.019} & .821\pmv{.020} & .823\pmv{.003} & .907\pmv{.003} & .922\pmv{.002} & .018\pmv{.004} \\
+ & LSTM mặt nạ   & .845\pmv{.010} & .851\pmv{.032} & .826\pmv{.022} & .838\pmv{.006} & .925\pmv{.003} & .936\pmv{.003} & .018\pmv{.006} \\
+ & Hybrid        & .844\pmv{.014} & .853\pmv{.047} & .826\pmv{.036} & .837\pmv{.008} & \textbf{.925}\pmv{.003} & .937\pmv{.003} & .018\pmv{.004} \\
+ & Random Forest & .840\pmv{.011} & .850\pmv{.049} & .820\pmv{.039} & .833\pmv{.005} & .922\pmv{.004} & .934\pmv{.003} & .018\pmv{.004} \\
+ & Logistic Reg. & .836\pmv{.008} & .844\pmv{.031} & .815\pmv{.025} & .828\pmv{.004} & .917\pmv{.005} & .928\pmv{.003} & .018\pmv{.003} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/auc_ece_by_week.pdf}
+\caption{AUC-ROC và ECE theo tuần dự báo (trung bình $\pm$ độ lệch chuẩn qua 5 fold).}
+\label{fig:curves}
+\end{figure*}
+
+Bảng~\ref{tab:main} trình bày kết quả chính tại ba tuần mốc, còn Hình~\ref{fig:curves} thể hiện toàn bộ đường cong trên $T\in\{2,4,8,12,16,20\}$. Mọi mô hình đều cải thiện đều đặn khi bằng chứng tích lũy dần: AUC-ROC tăng từ khoảng 0,71--0,76 ở tuần 2 lên 0,93--0,95 ở tuần 20.
+
+\subsection{H1: DBN so với LSTM ở các tuần đầu}
+H1 \textbf{không được ủng hộ}. Tại $T=2$, DBN thấp hơn LSTM $0{,}048\pm0{,}014$ AUC-ROC và $0{,}019\pm0{,}004$ F1, trên cả 5 fold. Độ lệch chuẩn giữa các fold của DBN cũng lớn hơn ở 4/6 chỉ số. Recall cao hơn của DBN (0,854) đi kèm Precision và Accuracy thấp nhất, phản ánh ngưỡng cảnh báo rộng tay hơn chứ không phải khả năng phân biệt tốt hơn. Chúng tôi cho rằng khoảng cách này xuất phát từ hai lựa chọn thiết kế. Thứ nhất, việc rời rạc hóa click thành chỉ 4 mức làm mất thông tin. Thứ hai, bằng chứng đầu kỳ phải đi qua 5 nút click tương lai chưa quan sát mới tới được \emph{at\_risk}, trong khi 4 vị trí cha của nút này đã bị các cạnh bắt buộc chiếm hết, nên tín hiệu đầu kỳ bị pha loãng.
+
+\subsection{H2: LSTM từ tuần 4 trở đi}
+H2 \textbf{được ủng hộ}: LSTM vượt DBN cả về AUC-ROC lẫn F1 trên 5/5 fold ở mọi mốc $T\ge4$. Khoảng cách lớn nhất tại $T=4$--$8$ (+0,050--0,053 AUC-ROC) và thu hẹp còn +0,015 tại $T=20$. Tuy nhiên, lý do mà giả thuyết nêu ra, tức là học được chuỗi hành vi phức tạp, chỉ được ủng hộ rất yếu. LSTM vượt Random Forest (chỉ dùng đặc trưng tích lũy) ở 3--5/5 fold, nhưng luôn dưới 0,004 AUC-ROC, và F1 chỉ chênh trong khoảng $\pm0{,}005$. Có hai cách giải thích phù hợp: 11/18 kênh đầu vào của LSTM vốn đã là thống kê tích lũy, và chuỗi bài đánh giá rất thưa, trung bình chỉ 4,4 bài đến hạn tính đến tuần 20.
+
+\subsection{Độ hiệu chỉnh xác suất}
+Vì DSS chuyển xác suất thành mức rủi ro, độ hiệu chỉnh rất quan trọng. LSTM và mô hình lai giữ ECE dưới 0,023 ở mọi tuần, với điểm Brier thấp nhất hoặc gần thấp nhất. DBN lệch nhiều ở nửa đầu khóa học (ECE 0,038--0,062 tại $T=2$--12), phù hợp với việc phân phối hậu nghiệm bị kéo về tiên nghiệm khi bằng chứng còn ít. Tuy vậy, DBN lại là mô hình hiệu chỉnh tốt nhất tại $T=16$--20. Ngưỡng tối ưu thấp hơn 0,5 ở đầu kỳ (0,34--0,42 tại $T=2$) và tăng lên 0,43--0,53 tại $T=20$.
+
+\subsection{RQ3: Mô hình lai}
+Trọng số DBN được chọn trên tập Validation chỉ 0--0,3, nên mô hình lai gần như trùng với LSTM. Mức cải thiện tối đa chỉ +0,001 AUC-ROC: nhất quán giữa các fold tại $T=2,16,20$ nhưng không có ý nghĩa thực tế. Thiết kế ban đầu đặt trọng số DBN 0,6 khi $T\le2$, điều mà dữ liệu không ủng hộ, nên hệ thống triển khai đọc trọng số đã chọn trên tập Validation thay cho trọng số cố định.
+
+\subsection{Tổng quát theo thời gian (2013$\rightarrow$2014)}
+\begin{table}[t]
+\caption{AUC-ROC khi học trên các kỳ 2013 và kiểm tra trên các kỳ 2014. Giá trị cao nhất mỗi tuần được in đậm.}
+\label{tab:temporal}
+\centering
+\footnotesize
+\begin{tabular}{c c c c c c}
+\toprule
+$T$ & DBN & LSTM & Hybrid & RF & LR \\
+\midrule
+2  & .707 & .751 & .753 & .752 & \textbf{.754} \\
+4  & .754 & .779 & \textbf{.781} & .780 & .771 \\
+8  & .842 & .842 & .847 & .842 & \textbf{.859} \\
+12 & .859 & \textbf{.885} & .885 & .870 & .877 \\
+16 & .904 & .917 & \textbf{.919} & .908 & .912 \\
+20 & .921 & .941 & \textbf{.942} & .938 & .939 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kiểm định chéo trộn lẫn các kỳ học, trong khi hệ thống triển khai thực tế phải dùng các khóa cũ để dự đoán khóa mới. Vì vậy, chúng tôi huấn luyện trên 12.555 lượt đăng ký năm 2013 và kiểm tra trên 13.389 lượt năm 2014, loại môn CCC vì môn này chỉ có ở năm 2014 (Bảng~\ref{tab:temporal}). LSTM và mô hình lai giảm dưới 0,01 AUC-ROC tại $T=2$ và $T\ge12$. Mức giảm lớn nhất ở $T=4$--8 (khoảng 0,02--0,03 với LSTM, mô hình lai và RF). DBN gần như không đổi, thậm chí tăng tại $T=8$, cho thấy việc rời rạc hóa thô giúp mô hình ít bị ảnh hưởng khi phân phối dữ liệu thay đổi. Thứ hạng giữa các mô hình gần như được giữ nguyên. Đây là một lần chia duy nhất, với dữ liệu huấn luyện chỉ bằng khoảng một nửa so với kiểm định chéo, nên mức giảm là kết hợp của thay đổi theo thời gian và việc có ít dữ liệu học hơn.
+
+\subsection{H3: Khả năng giải thích}
+\begin{table}[t]
+\caption{Giải thích của DBN cho một sinh viên (môn AAA, kỳ 2013J) tại $T=8$: $P(\textit{at\_risk})=0{,}909$, mức \emph{High}; kết quả thực tế \emph{Withdrawn}.}
+\label{tab:explain}
+\centering
+\footnotesize
+\begin{tabular}{l l r}
+\toprule
+Yếu tố & Giá trị & $\Delta P$ \\
+\midrule
+Truy cập LMS, tuần 5--8 & không truy cập & +16,3\% \\
+Môn học & AAA & $-6{,}9$\% \\
+Nhóm tuổi & 35--55 & +0,6\% \\
+Trình độ cao nhất & A level hoặc tương đương & +0,4\% \\
+Nhóm chỉ số IMD & 60--100\% & +0,2\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+H3 \textbf{được ủng hộ về mặt định tính}. Bảng~\ref{tab:explain} là một ví dụ: 4 tuần không truy cập LMS là yếu tố đẩy rủi ro lên mạnh nhất, còn môn AAA, có tỷ lệ At-risk thấp nhất trong 7 môn (29\%), kéo rủi ro xuống. $\Delta P$ là giải thích dựa trên mô hình, không phải tác động nhân quả theo nghĩa can thiệp. Giá trị này phụ thuộc vào các bằng chứng còn lại, nên các yếu tố tương quan với nhau có thể che lấp lẫn nhau.
+
+\section{Hệ hỗ trợ ra quyết định}
+DSS cung cấp các endpoint REST (\texttt{/cohort/overview}, \texttt{/predict/dbn}, \texttt{/predict/lstm}, \texttt{/predict/hybrid}) qua FastAPI và một dashboard Streamlit dành cho cố vấn; cả hai được đóng gói bằng Docker Compose. Xác suất được chia thành ba mức: \emph{Low} ($<0{,}30$), \emph{Medium} (0,30--0,60) và \emph{High} ($\ge0{,}60$). Dashboard có bốn phân hệ: (i) tổng quan phân bố mức rủi ro theo môn tại tuần được chọn; (ii) danh sách sinh viên ưu tiên can thiệp; (iii) trang chẩn đoán từng sinh viên, gồm đường xu hướng rủi ro theo tuần, giải thích $\Delta P$ của DBN và khuyến nghị can thiệp dựa trên luật; (iv) kết quả thực nghiệm. Vì LSTM cho xác suất ở mọi tuần, cố vấn thấy được xu hướng rủi ro thay vì chỉ những thời điểm rời rạc.
+
+% Tùy chọn: thêm ảnh chụp dashboard vào figures/dashboard.png rồi bỏ dấu % ở các dòng dưới.
+% \begin{figure}[t]
+% \centering
+% \includegraphics[width=\columnwidth]{figures/dashboard.png}
+% \caption{Trang chẩn đoán sinh viên trên dashboard DSS.}
+% \label{fig:dashboard}
+% \end{figure}
+
+\section{Thảo luận và hạn chế}
+\begin{table}[t]
+\caption{Tổng kết kiểm chứng giả thuyết.}
+\label{tab:hyp}
+\centering
+\footnotesize
+\begin{tabular}{p{0.38\columnwidth} p{0.16\columnwidth} p{0.30\columnwidth}}
+\toprule
+Giả thuyết & Kết luận & Căn cứ chính \\
+\midrule
+H1: DBN $\ge$ LSTM khi $T\le2$ & Không ủng hộ & AUC-ROC và F1 của DBN thấp hơn ở 5/5 fold \\
+H2: LSTM $>$ DBN khi $T\ge4$ & Ủng hộ & 5/5 fold ở mọi $T\ge4$ \\
+\quad lý do: học chuỗi & Rất yếu & LSTM $-$ RF $<0{,}004$ AUC-ROC \\
+H3: DBN giải thích yếu tố & Ủng hộ (định tính) & $\Delta P$ theo từng sinh viên \\
+RQ3: Hybrid $>$ từng mô hình & Ngang LSTM & trọng số DBN 0--0,3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng~\ref{tab:hyp} tổng kết các kết quả. Kết quả cho thấy trên OULAD, các đặc trưng tích lũy tốt đã mang phần lớn tín hiệu dự báo. Do đó, việc chọn LSTM làm mô hình dự báo chính được lập luận bằng lợi ích vận hành chứ không phải độ chính xác: một mô hình cho mọi tuần, có đường xu hướng rủi ro cho từng sinh viên và có độ hiệu chỉnh tốt. DBN đóng góp ở khả năng giải thích, không phải ở độ chính xác. Nghiên cứu còn một số hạn chế. Năm fold cho bằng chứng nhất quán nhưng chưa phải kiểm định thống kê chính thức, nên chênh lệch dưới 0,005 AUC-ROC nên được xem là tương đương. Ngưỡng tam phân vị click của DBN được tính trên toàn bộ mẫu; cách tính này không dùng nhãn, nhưng nên tính lại trên tập huấn luyện của từng fold. Mỗi mô hình chỉ dùng một bộ siêu tham số cố định. Lời giải thích chưa được đánh giá với cố vấn học tập thực tế.
+
+\section{Kết luận}
+Bài báo trình bày một DSS cảnh báo sớm theo từng tuần, không rò rỉ thông tin tương lai, trên OULAD, kết hợp DBN 5 tầng và LSTM có mặt nạ. LSTM hiệu chỉnh tốt ngay từ tuần 2 và tổng quát được giữa các năm học, nhưng hiệu năng chỉ ngang các mô hình đối chứng dạng bảng. DBN kém chính xác hơn, nhất là ở đầu kỳ, nhưng cung cấp lời giải thích theo từng sinh viên mà cố vấn có thể dựa vào để hành động. Hướng phát triển gồm: rời rạc hóa chi tiết hơn và dùng cấu trúc 2-TBN cho DBN, rời rạc hóa theo từng fold, kiểm định thống kê chính thức và đánh giá với cố vấn học tập. Mã nguồn và kết quả có tại \url{https://github.com/LiQiye2507/IS254.R11}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

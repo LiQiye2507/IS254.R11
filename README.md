@@ -85,6 +85,8 @@ IS254.R11/
 │   │   └── main.py                   # REST API endpoints (/health, /cohort/overview, /predict/*)
 │   └── dashboard/app.py              # Giao diện Streamlit Dashboard 4 phân hệ cho Cố vấn
 │
+├── 6.Report/                         # Báo cáo dạng bài báo IEEE (tiếng Anh, tiếng Việt) & slide (LaTeX/Overleaf)
+│
 ├── docs/                             # Kế hoạch đồ án (DSS_plan.docx)
 ├── tests/test_leakage.py             # Kiểm thử chống rò rỉ thông tin tương lai (pytest)
 ├── Dockerfile                        # Đóng gói container dịch vụ DSS
@@ -186,6 +188,7 @@ Số in đậm là giá trị tốt nhất trong từng mốc tuần (cao nhất
 - [x] **Giai đoạn 4:** Xây dựng dịch vụ suy luận REST API với **FastAPI** (`5.DSS_system/api/`).
 - [x] **Giai đoạn 5:** Phát triển giao diện **Streamlit Dashboard** cảnh báo sớm, giải thích nhân quả & khuyến nghị sư phạm (`5.DSS_system/dashboard/`).
 - [x] **Giai đoạn 6:** Đóng gói **Docker & Docker Compose** (`Dockerfile`, `docker-compose.yml`).
+- [x] **Giai đoạn 7:** Báo cáo dạng bài báo IEEE Conference và slide thuyết trình (`6.Report/`).
 
 ---
 
