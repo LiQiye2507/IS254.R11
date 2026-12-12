@@ -343,7 +343,7 @@ with tab2:
         }
         st.dataframe(
             view_df[list(display_cols.keys())].rename(columns=display_cols),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
@@ -469,7 +469,7 @@ with tab3:
                 ("Số tín chỉ đăng ký", str(prof["studied_credits"])),
                 ("Kết quả thật cuối kỳ (Đối chiếu)", prof["actual_final_result"]),
             ], columns=["Thuộc tính", "Giá trị"])
-            st.dataframe(prof_table, use_container_width=True, hide_index=True)
+            st.dataframe(prof_table, width="stretch", hide_index=True)
 
         with p_col2:
             st.markdown(f"#### Bài đánh giá tính đến tuần {sel_week}")
@@ -482,7 +482,7 @@ with tab3:
                 "submission_week": "Tuần thực nộp",
                 "score": "Điểm đạt được",
             })
-            st.dataframe(tl_df, use_container_width=True, hide_index=True)
+            st.dataframe(tl_df, width="stretch", hide_index=True)
 
 
 # ==============================================================================
@@ -545,4 +545,4 @@ with tab4:
             "AUC-ROC": bm_df.apply(lambda r: f"{r['auc_roc_mean']:.4f} ± {r['auc_roc_std']:.4f}", axis=1),
             "AUC-PR": bm_df.apply(lambda r: f"{r['auc_pr_mean']:.4f} ± {r['auc_pr_std']:.4f}", axis=1),
         })
-        st.dataframe(pretty_bm, use_container_width=True, hide_index=True)
+        st.dataframe(pretty_bm, width="stretch", hide_index=True)

@@ -20,7 +20,7 @@ pydantic>=2.0.0
 requests>=2.31.0
 
 # Decision Support Dashboard (Streamlit)
-streamlit>=1.28.0
+streamlit>=1.50.0
 
 # Visualization & Exploratory Data Analysis (EDA)
 matplotlib>=3.7.0
