@@ -1,339 +1,598 @@
-\documentclass[aspectratio=169,10pt]{beamer}
+\documentclass[aspectratio=169,10pt,xcolor=table]{beamer}
 \usepackage[utf8]{inputenc}
 \usepackage[T5]{fontenc}
 \usepackage[vietnamese]{babel}
 \usepackage{tgheros}
-\usepackage{booktabs}
 \usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta,babel}
+\usetikzlibrary{calc,positioning,arrows.meta,shapes.geometric,shapes.symbols,babel}
+\usepackage[most]{tcolorbox}
+\usepackage{appendixnumberbeamer}
 
-\usetheme{Madrid}
+% ---------- Bảng màu ----------
+\definecolor{bgc}{HTML}{F5F6FA}
+\definecolor{ink}{HTML}{13203A}
+\definecolor{body}{HTML}{3F4B5E}
+\definecolor{navy}{HTML}{1B2A4A}
+\definecolor{orangel}{HTML}{F4A259}
+\definecolor{labelblue}{HTML}{2459D6}
+\definecolor{cardblue}{HTML}{8FCDEF}
+\definecolor{cardyellow}{HTML}{FFDC5E}
+\definecolor{cardgreen}{HTML}{86DB62}
+\definecolor{cardpink}{HTML}{FFC7DA}
+\definecolor{lightcyan}{HTML}{CDEAF2}
+\definecolor{palecyan}{HTML}{E3F2F7}
+\definecolor{wintitle}{HTML}{FFEDB3}
+\definecolor{winorange}{HTML}{FDB35E}
+\definecolor{hlbg}{HTML}{E6ECF8}
+\definecolor{starorange}{HTML}{F2702A}
+\definecolor{burstpink}{HTML}{FFA3A3}
+\definecolor{flaggreen}{HTML}{7ED957}
+\definecolor{flagred}{HTML}{EE2B2B}
+\definecolor{flagyellow}{HTML}{FFDE59}
+\definecolor{sec1}{HTML}{B5E69C}
+\definecolor{sec2}{HTML}{5B78FF}
+\definecolor{sec3}{HTML}{F9CB55}
+\definecolor{sec4}{HTML}{FF9EC1}
+\definecolor{sec5}{HTML}{FF7262}
+\definecolor{okgreen}{HTML}{2E9E5B}
+\definecolor{badred}{HTML}{E04848}
+\definecolor{amber}{HTML}{E39B2D}
+\definecolor{rulegray}{HTML}{D5DAE3}
+\definecolor{skytop}{HTML}{7FCBF2}
+\definecolor{skybot}{HTML}{DDF2FC}
+\definecolor{hillgreen}{HTML}{8FD16F}
+\definecolor{uitblue}{HTML}{1F4FD8}
+\definecolor{thankpurple}{HTML}{7E4BC4}
+\definecolor{envteal}{HTML}{8FDCD6}
+
+% ---------- Giao diện Beamer ----------
 \setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=8mm, text margin right=8mm}
+\setbeamercolor{background canvas}{bg=bgc}
+\setbeamercolor{normal text}{fg=body}
+\setbeamercolor{structure}{fg=labelblue}
+\setbeamertemplate{itemize item}{\raisebox{0.15ex}{\textcolor{labelblue}{\scriptsize$\bullet$}}}
+\setbeamertemplate{itemize subitem}{\textcolor{body}{\tiny$\circ$}}
+\setbeamertemplate{enumerate item}{\textcolor{labelblue}{\bfseries\insertenumlabel.}}
 
-\title[Cảnh báo sớm nguy cơ học tập]{Cảnh báo sớm sinh viên có nguy cơ học tập\\bằng DBN và LSTM: Hệ hỗ trợ ra quyết định trên OULAD}
-\subtitle{Đồ án môn Hệ hỗ trợ ra quyết định (IS254.R11)}
-\author[Nhóm 8]{Bạch Hồ Bắc (23520086) \and Đặng Công An (23520002)}
-\institute[UIT]{Trường Đại học Công nghệ Thông tin -- ĐHQG-HCM\\GVHD: Thầy Nguyễn Hồ Duy Trí}
+% Tiêu đề trang: huy hiệu số của phần (góc trái) + tiêu đề lớn ở giữa
+\setbeamertemplate{frametitle}{%
+  \vskip2mm
+  \ifnum\value{section}>0
+    \begin{tikzpicture}
+      \fill[sec\arabic{section}] (0.8mm,-0.8mm) circle (4.2mm);
+      \draw[ink, line width=1.1pt] (0,0) circle (4.2mm);
+      \node[font=\bfseries\large, text=ink] at (0,0) {\arabic{section}};
+      \node[anchor=west, font=\bfseries\large, text=ink] at (6mm,0) {\insertsectionhead};
+    \end{tikzpicture}\par\vskip0.5mm
+  \fi
+  {\centering\color{ink}\bfseries\fontsize{16}{19}\selectfont\insertframetitle\par}
+  \vskip1mm}
+
+% Số trang ở góc phải dưới
+\setbeamertemplate{footline}{%
+  \hfill\tikz[baseline=(n.base)]\node(n)[fill=white, draw=rulegray, rounded corners=1.8mm,
+    font=\scriptsize\bfseries, text=ink, inner xsep=2.2mm, inner ysep=1mm]
+    {\insertframenumber\,/\,\inserttotalframenumber};\hspace*{6mm}\vspace*{3mm}}
+
+% ---------- Thành phần dùng lại ----------
+\newtcolorbox{pcard}[1]{enhanced, colback=#1, colframe=#1, boxrule=0pt, arc=4mm,
+  left=3mm, right=3mm, top=2mm, bottom=2mm, fontupper=\footnotesize\color{body}}
+\newtcolorbox{navybox}[1][]{enhanced, colback=navy, colframe=navy, boxrule=0pt, arc=2mm,
+  left=3mm, right=3mm, top=2mm, bottom=2mm, fontupper=\footnotesize\color{white!85!navy}, #1}
+\newtcolorbox{bordercard}[1]{enhanced, colback=white, colframe=#1, boxrule=1.6pt, arc=2.5mm,
+  left=3mm, right=3mm, top=2mm, bottom=2mm, fontupper=\footnotesize\color{body}}
+\newtcolorbox{panel}[1][]{enhanced, colback=white, colframe=ink, boxrule=1.2pt, arc=5mm,
+  shadow={1.8mm}{-1.8mm}{0mm}{ink}, left=5mm, right=5mm, top=3mm, bottom=3mm, #1}
+\newtcolorbox{blob}[2]{enhanced, colback=#1, colframe=ink, boxrule=1.8pt, arc=6mm,
+  left=4mm, right=4mm, top=2mm, bottom=2mm, fontupper=\footnotesize\color{body},
+  title={#2}, colbacktitle=#1, coltitle=ink, fonttitle=\bfseries\large, halign title=center,
+  titlerule=0pt, toptitle=1.5mm}
+\newtcolorbox{winbox}[1]{enhanced, colback=white, colframe=ink, boxrule=1.2pt, arc=3mm,
+  colbacktitle=wintitle, coltitle=ink, fonttitle=\bfseries\small, titlerule=1.2pt,
+  toptitle=1mm, bottomtitle=1mm, left=3mm, right=3mm, fontupper=\footnotesize\color{body},
+  before upper={\setlength{\leftmargini}{3em}},
+  title={\tikz[baseline=-0.6ex]\draw[fill=winorange, draw=ink] (0,0) circle (1.3mm);\hspace{1.5mm}#1\hfill$\times$}}
+\newtcolorbox{hlbox}{enhanced, colback=hlbg, colframe=ink, boxrule=1.1pt, arc=2.5mm,
+  halign=center, left=3mm, right=3mm, top=1.2mm, bottom=1.2mm, fontupper=\small\color{body}}
+
+\newcommand{\cardlabel}[1]{{\color{labelblue}\bfseries\scriptsize #1}\par\smallskip}
+\newcommand{\cardtitle}[1]{{\color{ink}\bfseries\normalsize #1}\par\smallskip}
+\newcommand{\stat}[2]{{\color{orangel}\bfseries\Large #1}\par\smallskip{\scriptsize #2}}
+\newcommand{\hd}[1]{\textcolor{white}{\bfseries #1}}
+\newcommand{\rw}{\rowcolor{white}}
+\newcommand{\best}[1]{\textbf{\textcolor{labelblue}{#1}}}
+\newcommand{\chip}[2]{\tikz[baseline=(c.base)]\node(c)[fill=#1, rounded corners=1.5mm, inner ysep=1.2pt,
+  inner xsep=4pt, text=white, font=\scriptsize\bfseries]{#2};}
+
+% ---------- Hình trang trí (góc phải trên) ----------
+\newcommand{\decostars}{%
+  \begin{tikzpicture}[remember picture, overlay]
+    \foreach \x/\y/\s in {-12/-7/8, -26/-12/5, -6/-15/5}
+      \node[star, star points=4, star point ratio=2.8, fill=starorange, minimum size=\s mm, inner sep=0pt]
+        at ($(current page.north east)+(\x mm,\y mm)$) {};
+  \end{tikzpicture}}
+\newcommand{\decobunting}{%
+  \begin{tikzpicture}[remember picture, overlay, x=1mm, y=1mm]
+    \coordinate (o) at ($(current page.north east)+(-62mm,-2mm)$);
+    \draw[line width=0.8pt, ink!60] (o) .. controls +(20,-4) and +(-20,-4) .. ($(o)+(58,1)$);
+    \foreach \i/\col/\dy in {0/flaggreen/-0.8, 1/flagred/-2.2, 2/flagyellow/-2.8, 3/flaggreen/-2.3, 4/flagred/-1.0}
+      \fill[\col] ($(o)+(4+\i*11,\dy)$) -- ++(8,0) -- ++(0,-9) -- ++(-4,2.8) -- ++(-4,-2.8) -- cycle;
+  \end{tikzpicture}}
+\newcommand{\decoburst}{%
+  \begin{tikzpicture}[remember picture, overlay, x=1mm, y=1mm]
+    \coordinate (o) at (current page.north east);
+    \draw[burstpink, line width=2.6mm, line cap=round]
+      ($(o)+(-30,2)$) -- ($(o)+(-20,-11)$)  ($(o)+(-17,2)$) -- ($(o)+(-8,-10)$)  ($(o)+(-6,-4)$) -- ($(o)+(2,-12)$);
+  \end{tikzpicture}}
+
+\title{Cảnh báo sớm sinh viên có nguy cơ học tập bằng DBN và LSTM}
+\author{Bạch Hồ Bắc, Đặng Công An}
 \date{}
 
 \begin{document}
 
-\begin{frame}
-\titlepage
+% ================= Trang bìa =================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture, overlay]
+  % Logo: đặt file figures/uit_logo.png để thay chữ UIT
+  \node[anchor=north west] at ($(current page.north west)+(5mm,-5mm)$)
+    {\IfFileExists{figures/uit_logo.png}{\includegraphics[height=14mm]{figures/uit_logo.png}}%
+      {\textcolor{uitblue}{\bfseries\Large UIT}}};
+  % Tiêu đề và thông tin nhóm
+  \node[text width=82mm, align=center, text=ink, font=\bfseries\fontsize{20}{24}\selectfont]
+    (t) at ($(current page.west)+(48mm,8mm)$)
+    {Cảnh báo sớm sinh viên có nguy cơ học tập bằng DBN và LSTM};
+  \node[below=1.5mm of t, text width=82mm, align=center, text=body, font=\small]
+    (s) {Hệ hỗ trợ ra quyết định trên bộ dữ liệu OULAD};
+  \node[below=4mm of s, text width=82mm, align=center, text=ink, font=\small] {%
+    \textbf{Trình bày bởi}\\[1.2mm]
+    Bạch Hồ Bắc -- 23520086\\
+    Đặng Công An -- 23520002\\[1.2mm]
+    \textbf{GVHD:} Nguyễn Hồ Duy Trí\\[1mm]
+    {\scriptsize\color{body} IS254.R11 -- Hệ hỗ trợ ra quyết định}};
+  % Tranh minh họa bên phải
+  \begin{scope}[shift={($(current page.south east)+(-66mm,6mm)$)}, x=1mm, y=1mm]
+    \begin{scope}
+      \clip[rounded corners=4mm] (0,0) rectangle (61,78);
+      \shade[top color=skytop, bottom color=skybot] (0,0) rectangle (61,78);
+      \node[cloud, cloud puffs=10, aspect=2.3, fill=white, minimum width=20mm, minimum height=8mm] at (15,69) {};
+      \node[cloud, cloud puffs=9, aspect=2.2, fill=white, minimum width=14mm, minimum height=6mm] at (48,62) {};
+      \fill[hillgreen] (-5,0) .. controls (15,18) and (40,10) .. (66,16) -- (66,0) -- cycle;
+      % Thẻ dashboard thu nhỏ
+      \begin{scope}
+        \clip[rounded corners=2.5mm] (8,24) rectangle (53,56);
+        \fill[white] (8,24) rectangle (53,56);
+        \fill[wintitle] (8,50) rectangle (53,56);
+      \end{scope}
+      \draw[ink, line width=0.8pt, rounded corners=2.5mm] (8,24) rectangle (53,56);
+      \draw[ink, line width=0.8pt] (8,50) -- (53,50);
+      \fill[winorange] (11.5,53) circle (1.2);
+      \node[font=\tiny\bfseries, text=ink] at (31,53) {Rủi ro theo tuần};
+      \draw[ink!40] (13,28) -- (13,47) (13,28) -- (49,28);
+      \draw[badred, dashed, line width=0.6pt] (13,41) -- (49,41);
+      \draw[okgreen, dashed, line width=0.6pt] (13,33) -- (49,33);
+      \draw[labelblue, line width=1.2pt] (15,31) -- (21,33) -- (27,32.5) -- (33,37) -- (39,40) -- (45,44.5);
+      \foreach \p in {(15,31), (21,33), (27,32.5), (33,37), (39,40)} \fill[labelblue] \p circle (0.9);
+      \fill[badred] (45,44.5) circle (1.6);
+      % Ba mức rủi ro
+      \foreach \x/\c/\l in {12/okgreen/Low, 30.5/amber/Medium, 49/badred/High}
+        \node[fill=\c, rounded corners=1.5mm, text=white, font=\tiny\bfseries, minimum width=15mm, inner ysep=1.5pt]
+          at (\x,11) {\l};
+    \end{scope}
+  \end{scope}
+\end{tikzpicture}
 \end{frame}
 
-\begin{frame}{Nội dung}
-\tableofcontents
+% ================= Nội dung thuyết trình =================
+\begin{frame}{Nội dung thuyết trình}
+\decostars
+\vspace{5mm}
+\centering
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \draw[ink!50, dashed, line width=0.8pt] (0,0) -- (116,0);
+  \foreach \i/\col/\ttl/\desc in {
+      1/sec1/Mở đầu/{Bài toán\\câu hỏi nghiên cứu\\giả thuyết},
+      2/sec2/{Dữ liệu và\\phương pháp}/{OULAD, kiến trúc\\DBN 5 tầng\\LSTM, cách đánh giá},
+      3/sec3/Kết quả/{Kiểm định chéo\\kiểm chứng giả thuyết\\tổng quát 2013$\rightarrow$2014},
+      4/sec4/Hệ thống DSS/{Ba mức rủi ro\\dashboard\\demo},
+      5/sec5/Kết luận/{Kết luận\\hạn chế, hướng phát triển\\phân công}} {
+    \pgfmathsetmacro{\x}{(\i-1)*29}
+    \node[anchor=north, fill=white, draw=ink, line width=1pt, rounded corners=3mm,
+          text width=24mm, minimum height=30mm, align=center, inner sep=2mm] at (\x,-8)
+      {{\color{ink}\bfseries\small \ttl}\\[2mm]{\scriptsize\color{body} \desc}};
+    \fill[bgc] (\x,0) circle (5.2);
+    \fill[\col] (\x+0.9,-0.9) circle (5.2);
+    \draw[ink, line width=1.2pt] (\x,0) circle (5.2);
+    \node[font=\bfseries\Large, text=ink] at (\x,0) {\i};
+  }
+\end{tikzpicture}
 \end{frame}
 
-\section{Bài toán}
+% ================= 1. Mở đầu =================
+\section{Mở đầu}
 \begin{frame}{Bài toán và động cơ}
-\begin{itemize}
-\item Sinh viên có nguy cơ rớt môn hoặc bỏ học thường chỉ được phát hiện \textbf{sau khi có điểm giữa kỳ}, khi đó can thiệp đã muộn.
-\item LMS ghi nhận click và việc nộp bài \textbf{từ tuần 1}, nên có thể cảnh báo sớm hơn nhiều.
-\item Yêu cầu với một DSS cho cố vấn học tập:
-  \begin{enumerate}
-  \item Hoạt động được khi \textbf{rất ít bằng chứng} (tuần 2: chỉ 4,5\% lượt đăng ký có bài đến hạn).
-  \item Xác suất \textbf{đáng tin cậy} (đã hiệu chỉnh), vì được dùng để chia mức rủi ro.
-  \item \textbf{Giải thích} được vì sao sinh viên bị cảnh báo.
-  \end{enumerate}
-\end{itemize}
+\begin{panel}
+{\color{ink}\bfseries\fontsize{14}{17}\selectfont ``Sinh viên này có nguy cơ rớt môn không, và vì sao?''}\par\smallskip
+{\itshape\small Sinh viên có nguy cơ thường chỉ được phát hiện \textbf{sau khi có điểm giữa kỳ}, khi can thiệp đã muộn,
+trong khi LMS ghi nhận click và việc nộp bài \textbf{từ tuần 1}.}
+\end{panel}
+\vspace{4mm}
+\begin{tcbraster}[raster columns=3, raster equal height, raster column skip=4mm]
+\begin{pcard}{cardblue}\cardlabel{01}\cardtitle{Rất ít bằng chứng}
+Đến tuần 2, chỉ 4,5\% lượt đăng ký có bài đánh giá đến hạn.\end{pcard}
+\begin{pcard}{cardyellow}\cardlabel{02}\cardtitle{Xác suất đáng tin cậy}
+DSS dùng trực tiếp xác suất để chia mức rủi ro, nên xác suất phải được hiệu chỉnh.\end{pcard}
+\begin{pcard}{cardgreen}\cardlabel{03}\cardtitle{Giải thích được}
+Cố vấn cần biết \emph{vì sao} sinh viên bị cảnh báo để chọn cách can thiệp.\end{pcard}
+\end{tcbraster}
 \end{frame}
 
 \begin{frame}{Câu hỏi nghiên cứu và giả thuyết}
-\textbf{Câu hỏi nghiên cứu}
-\begin{itemize}
-\item \textbf{RQ1}: DBN 5 tầng có đạt hiệu năng chấp nhận được trên OULAD (dữ liệu công khai, cấu trúc biến khác dữ liệu nội bộ)?
-\item \textbf{RQ2}: Hiệu năng của DBN và LSTM thay đổi thế nào theo tuần dự báo $T$?
-\item \textbf{RQ3}: Có thể kết hợp hai mô hình trong một DSS (LSTM dự đoán, DBN giải thích) không?
+\decoburst
+\vspace{2mm}
+\begin{tcbraster}[raster columns=2, raster equal height, raster column skip=5mm]
+\begin{winbox}{Câu hỏi nghiên cứu}
+\begin{itemize}\setlength{\itemsep}{2mm}
+\item[\textbf{RQ1}] DBN 5 tầng có đạt hiệu năng chấp nhận được trên OULAD (dữ liệu công khai, cấu trúc biến khác dữ liệu nội bộ)?
+\item[\textbf{RQ2}] Hiệu năng của DBN và LSTM thay đổi thế nào theo tuần dự báo $T$?
+\item[\textbf{RQ3}] Có thể kết hợp hai mô hình trong một DSS (LSTM dự đoán, DBN giải thích) không?
 \end{itemize}
-\textbf{Giả thuyết}
-\begin{itemize}
-\item \textbf{H1}: Ở các tuần đầu ($T\le2$), DBN chính xác ít nhất bằng và ổn định hơn LSTM.
-\item \textbf{H2}: Từ $T\ge4$, LSTM có F1 và AUC-ROC cao hơn DBN.
-\item \textbf{H3}: DBN giải thích được ảnh hưởng của từng yếu tố.
+\end{winbox}
+\begin{winbox}{Giả thuyết}
+\begin{itemize}\setlength{\itemsep}{2mm}
+\item[\textbf{H1}] Ở các tuần đầu ($T\le2$), DBN chính xác ít nhất bằng và ổn định hơn LSTM.
+\item[\textbf{H2}] Từ $T\ge4$, LSTM có F1 và AUC-ROC cao hơn DBN.
+\item[\textbf{H3}] DBN giải thích được ảnh hưởng của từng yếu tố.
 \end{itemize}
+\end{winbox}
+\end{tcbraster}
 \end{frame}
 
-\section{Dữ liệu}
+% ================= 2. Dữ liệu và phương pháp =================
+\section{Dữ liệu và phương pháp}
 \begin{frame}{Dữ liệu OULAD}
-\begin{itemize}
-\item \textbf{29.915 lượt đăng ký}, 26.740 sinh viên, 7 môn, 4 kỳ học (2013B, 2013J, 2014B, 2014J).
-\item Nhãn \textbf{At-risk} = Fail hoặc Withdrawn; tỷ lệ 48,57\%.
+\decostars
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\small
+\begin{itemize}\setlength{\itemsep}{1.5mm}
+\item Nhãn \textbf{At-risk} = Fail hoặc Withdrawn.
 \item Giữ lại 4.101 lượt \textbf{không nộp bài nào} (99,9\% có nguy cơ), vì đây là nhóm cần tìm nhất.
 \item Đặc trưng theo tuần, \textbf{chỉ dùng dữ liệu đến hết tuần $T$}:
   \begin{itemize}
   \item Bài đánh giá: điểm, nộp trễ, \textbf{bỏ nộp quá hạn}, xu hướng điểm.
   \item LMS: số click, số ngày truy cập mỗi tuần.
   \end{itemize}
-\item Kiểm thử tự động chống rò rỉ: thay đổi dữ liệu sau tuần $T$ không làm đổi đặc trưng tại $T$.
-\item Click LMS là tín hiệu chính ở đầu kỳ: tuần 2 có 92,1\% lượt đã có click; thêm click giúp AUC-ROC tại $T=2$ tăng 0,075--0,087.
+\item Kiểm thử tự động chống rò rỉ: đổi dữ liệu sau tuần $T$ không làm đổi đặc trưng tại $T$.
+\item Thêm click giúp AUC-ROC tại $T=2$ tăng 0,075--0,087.
 \end{itemize}
+\end{column}
+\begin{column}{0.42\textwidth}
+\begin{tcbraster}[raster columns=2, raster equal height, raster column skip=3mm, raster row skip=3mm]
+\begin{navybox}\stat{29.915}{lượt đăng ký của 26.740 sinh viên}\end{navybox}
+\begin{navybox}\stat{48,57\%}{lượt đăng ký At-risk}\end{navybox}
+\begin{navybox}\stat{7 môn}{4 kỳ học, 2013B--2014J}\end{navybox}
+\begin{navybox}\stat{92,1\%}{đã có click LMS ở tuần 2}\end{navybox}
+\end{tcbraster}
+\end{column}
+\end{columns}
 \end{frame}
 
-\section{Phương pháp}
 \begin{frame}{Kiến trúc hệ thống}
 \centering
-\begin{tikzpicture}[
-  node distance=5mm and 6mm,
-  box/.style={draw, rounded corners=3pt, align=center, font=\small, minimum height=9mm, inner sep=4pt, fill=blue!5},
-  arr/.style={-{Stealth[length=2.5mm]}, thick}]
-\node[box] (raw) {OULAD\\7 file CSV};
-\node[box, right=of raw] (etl) {ETL \&\\đặc trưng theo tuần};
-\node[box, right=of etl] (feat) {Bảng DBN\\Tensor LSTM};
-\node[box, below=9mm of raw] (dbn) {DBN 5 tầng};
-\node[box, right=of dbn] (lstm) {LSTM có mặt nạ};
-\node[box, right=of lstm] (base) {RF / LR\\(đối chứng)};
-\node[box, below=9mm of dbn, xshift=12mm] (hyb) {Hybrid + mức rủi ro\\+ giải thích $\Delta P$};
-\node[box, right=of hyb] (api) {FastAPI};
-\node[box, right=of api] (ui) {Dashboard\\Streamlit};
-\draw[arr] (raw) -- (etl);
-\draw[arr] (etl) -- (feat);
-\draw[arr] (feat.south) -- ++(0,-3mm) -| (dbn.north);
-\draw[arr] (feat.south) -- ++(0,-3mm) -| (lstm.north);
-\draw[arr] (feat.south) -- ++(0,-3mm) -| (base.north);
-\draw[arr] (dbn) -- (hyb);
-\draw[arr] (lstm) -- (hyb);
-\draw[arr] (hyb) -- (api);
-\draw[arr] (api) -- (ui);
+\begin{tikzpicture}[x=1mm, y=1mm,
+  blk/.style={draw=ink, line width=0.8pt, fill=white, rounded corners=2mm, align=center,
+              font=\scriptsize, minimum height=8mm, text width=24mm, inner sep=2pt},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.8pt, ink},
+  band/.style={rounded corners=3mm, draw=ink!30},
+  lab/.style={anchor=west, font=\bfseries\scriptsize, text=ink, text width=16mm, align=left}]
+  \fill[band, fill=sec1!45] (0,40) rectangle (142,55);
+  \fill[band, fill=winorange!30] (0,20) rectangle (142,35);
+  \fill[band, fill=lightcyan] (0,0) rectangle (142,15);
+  \node[lab] at (3,47.5) {Dữ liệu};
+  \node[lab] at (3,27.5) {Mô hình};
+  \node[lab] at (3,7.5) {Hệ thống DSS\\(Docker)};
+  \node[blk] (raw)  at (36,47.5) {OULAD\\7 file CSV};
+  \node[blk] (etl)  at (72,47.5) {ETL và đặc trưng\\theo tuần};
+  \node[blk] (feat) at (108,47.5) {Bảng DBN\\Tensor LSTM};
+  \node[blk] (dbn)  at (36,27.5) {DBN 5 tầng};
+  \node[blk] (lstm) at (72,27.5) {LSTM có mặt nạ};
+  \node[blk] (base) at (108,27.5) {RF / LR\\(đối chứng)};
+  \node[blk] (hyb)  at (54,7.5) {Hybrid + 3 mức rủi ro\\+ giải thích $\Delta P$};
+  \node[blk] (api)  at (90,7.5) {FastAPI};
+  \node[blk] (ui)   at (122,7.5) {Dashboard\\Streamlit};
+  \draw[arr] (raw) -- (etl);
+  \draw[arr] (etl) -- (feat);
+  \foreach \m in {dbn, lstm, base} \draw[arr] (feat.south) -- ++(0,-2.5) -| (\m.north);
+  \draw[arr] (dbn.south) -- ([xshift=-5mm]hyb.north);
+  \draw[arr] (lstm.south) -- ([xshift=5mm]hyb.north);
+  \draw[arr] (hyb) -- (api);
+  \draw[arr] (api) -- (ui);
 \end{tikzpicture}
 \end{frame}
 
 \begin{frame}{Mạng Bayesian động (DBN) 5 tầng}
-\begin{columns}[T]
-\begin{column}{0.55\textwidth}
-\begin{enumerate}
-\item Nhân khẩu học
-\item Nền tảng học vấn
-\item Bối cảnh môn học, mức sẵn sàng nền tảng
-\item 6 lát cắt thời gian $S_1..S_6$ (tuần 2, 4, 8, 12, 16, 20): kết quả, kỷ luật nộp bài, mức click, trạng thái tích lũy
-\item Biến đích \emph{at\_risk}
-\end{enumerate}
-\end{column}
-\begin{column}{0.42\textwidth}
-\begin{itemize}
-\item Dạng \textbf{trải phẳng} (wide-format): 6 lát cắt là nút riêng trong một mạng, mỗi lát cắt có tham số riêng; không phải 2-TBN dùng chung tham số.
-\item Học cấu trúc: Hill Climbing + BIC, ràng buộc thứ tự tầng.
-\item Suy luận: Variable Elimination, chỉ đưa vào bằng chứng đến tuần $T$.
-\item Giải thích:
-\[\Delta P_i = P(y\mid\mathbf{e}) - P(y\mid\mathbf{e}\setminus e_i)\]
-\end{itemize}
-\end{column}
-\end{columns}
+\decostars
+\centering
+\begin{tikzpicture}[x=1mm, y=1mm,
+  tier/.style={fill=navy, rounded corners=2mm, text width=23mm, align=left, inner sep=2.5mm,
+               anchor=south, font=\scriptsize, text=white!85!navy},
+  note/.style={fill=white, draw=ink, line width=1pt, rounded corners=2.5mm, text width=66mm,
+               align=left, inner sep=2mm, font=\scriptsize, text=body}]
+  \foreach \i/\ttl/\desc in {
+      1/Nhân khẩu học/{giới tính, nhóm tuổi, khuyết tật, vùng},
+      2/Nền tảng học vấn/{học vấn, chỉ số IMD, số lần học lại, tín chỉ},
+      3/Bối cảnh môn học/{môn học, mức sẵn sàng nền tảng},
+      4/6 lát cắt thời gian/{$S_1..S_6$ (tuần 2--20): kết quả, nộp bài, click, trạng thái},
+      5/Biến đích/{\emph{at\_risk}: Fail hoặc Withdrawn}}
+    \node[tier] at ({(\i-1)*29}, {13+(\i-1)*4})
+      {{\color{orangel}\bfseries TẦNG \i}\\[1mm]{\bfseries\small\color{white} \ttl}\\[1mm]\desc};
+  \node[note] at (21,3)
+    {\textbf{\color{ink}Dạng trải phẳng (wide-format):} 6 lát cắt là nút riêng trong một mạng, mỗi lát cắt có tham số riêng; không phải 2-TBN dùng chung tham số.};
+  \node[note] at (95,3)
+    {\textbf{\color{ink}Học và suy luận:} Hill Climbing + BIC, Variable Elimination với bằng chứng đến tuần $T$; giải thích $\Delta P_i = P(y\mid\mathbf{e}) - P(y\mid\mathbf{e}\setminus e_i)$.};
+\end{tikzpicture}
 \end{frame}
 
-\begin{frame}{LSTM nhiều-đến-nhiều có mặt nạ và mô hình đối chứng}
-\begin{itemize}
-\item \textbf{LSTM}: chuỗi 20 tuần $\times$ 18 kênh (đánh giá trong tuần, thống kê tích lũy, click LMS) và vectơ nhúng thuộc tính tĩnh.
-  \begin{itemize}
-  \item 2 lớp LSTM một chiều, 64 đơn vị ẩn; \textbf{một mô hình cho mọi tuần}.
-  \item Mặt nạ loại bỏ các tuần sau khi sinh viên hủy đăng ký; dừng sớm theo AUC trên tập Validation.
-  \end{itemize}
-\item \textbf{Đối chứng}: Logistic Regression, Random Forest trên đặc trưng tích lũy, huấn luyện riêng cho từng tuần.
-\item \textbf{Hybrid}: $P = a\,P_{\mathrm{DBN}} + (1-a)\,P_{\mathrm{LSTM}}$, chọn $a$ trên tập Validation.
-\item \textbf{Đánh giá}: 5-fold StratifiedGroupKFold theo sinh viên; mọi mô hình chọn ngưỡng F1 trên \textbf{cùng một tập Validation}.
-\item \textbf{Tuần mốc} $T\in\{2,4,8,12,16,20\}$ trùng với tuần kết thúc lát cắt DBN; LSTM vẫn dự báo ở mọi tuần 1--20.
-\end{itemize}
+\begin{frame}{LSTM, mô hình đối chứng và cách đánh giá}
+\decobunting
+\vspace{1mm}
+\begin{tcbraster}[raster columns=3, raster equal height, raster column skip=4mm]
+\begin{bordercard}{navy}\cardlabel{01}\cardtitle{LSTM có mặt nạ}
+Chuỗi 20 tuần $\times$ 18 kênh và vectơ nhúng thuộc tính tĩnh; 2 lớp, 64 đơn vị ẩn; mặt nạ bỏ các tuần sau khi hủy đăng ký.\end{bordercard}
+\begin{bordercard}{navy}\cardlabel{02}\cardtitle{Mô hình đối chứng}
+Logistic Regression và Random Forest trên đặc trưng tích lũy, huấn luyện riêng cho từng tuần.\end{bordercard}
+\begin{bordercard}{navy}\cardlabel{03}\cardtitle{Mô hình lai}
+$P = a\,P_{\mathrm{DBN}} + (1-a)\,P_{\mathrm{LSTM}}$, chọn $a$ trên tập Validation.\end{bordercard}
+\end{tcbraster}
+\vspace{3mm}
+\begin{tcbraster}[raster columns=3, raster equal height, raster column skip=4mm]
+\begin{navybox}\stat{5-fold}{StratifiedGroupKFold theo sinh viên}\end{navybox}
+\begin{navybox}\stat{1 tập Validation}{dùng chung để chọn ngưỡng F1 cho mọi mô hình}\end{navybox}
+\begin{navybox}\stat{6 tuần mốc}{$T$ = 2, 4, 8, 12, 16, 20; LSTM vẫn dự báo mọi tuần 1--20}\end{navybox}
+\end{tcbraster}
 \end{frame}
 
+% ================= 3. Kết quả =================
 \section{Kết quả}
 \begin{frame}{Kết quả kiểm định chéo 5-fold}
-\centering
-\small
+\centering\small
+\renewcommand{\arraystretch}{1.3}
+\arrayrulecolor{rulegray}
 \begin{tabular}{l ccc ccc}
-\toprule
- & \multicolumn{3}{c}{AUC-ROC} & \multicolumn{3}{c}{F1} \\
-\cmidrule(lr){2-4}\cmidrule(lr){5-7}
-Mô hình & $T=2$ & $T=8$ & $T=16$ & $T=2$ & $T=8$ & $T=16$ \\
-\midrule
-DBN (5 tầng)  & .708 & .818 & .907 & .679 & .731 & .823 \\
-LSTM mặt nạ   & .756 & .868 & .925 & .698 & .775 & .838 \\
-Hybrid        & .757 & \textbf{.869} & \textbf{.925} & .699 & \textbf{.777} & .837 \\
-Random Forest & .753 & .865 & .922 & .697 & .773 & .833 \\
-Logistic Reg. & \textbf{.758} & .863 & .917 & .699 & .771 & .828 \\
-\bottomrule
+\rowcolor{navy} & \multicolumn{3}{c}{\hd{AUC-ROC}} & \multicolumn{3}{c}{\hd{F1}} \\
+\rowcolor{navy} \hd{Mô hình} & \hd{$T=2$} & \hd{$T=8$} & \hd{$T=16$} & \hd{$T=2$} & \hd{$T=8$} & \hd{$T=16$} \\
+\rw DBN (5 tầng)  & 0,708 & 0,818 & 0,907 & 0,679 & 0,731 & 0,823 \\ \hline
+\rw LSTM mặt nạ   & 0,756 & 0,868 & 0,925 & 0,698 & 0,775 & \best{0,838} \\ \hline
+\rw Hybrid        & 0,757 & \best{0,869} & \best{0,925} & \best{0,699} & \best{0,777} & 0,837 \\ \hline
+\rw Random Forest & 0,753 & 0,865 & 0,922 & 0,697 & 0,773 & 0,833 \\ \hline
+\rw Logistic Reg. & \best{0,758} & 0,863 & 0,917 & \best{0,699} & 0,771 & 0,828 \\ \hline
 \end{tabular}
+\vspace{5mm}
 
-\vspace{4mm}
-\begin{itemize}
-\item DBN thấp nhất ở mọi tuần; bốn mô hình còn lại gần như ngang nhau.
-\end{itemize}
+\begin{hlbox}
+DBN thấp nhất ở mọi tuần; bốn mô hình còn lại chênh nhau \textbf{dưới 0,01 AUC-ROC}.
+\end{hlbox}
 \end{frame}
 
 \begin{frame}{AUC-ROC và độ hiệu chỉnh theo tuần}
 \centering
-\includegraphics[width=\textwidth]{figures/auc_ece_by_week.pdf}
-
-\begin{itemize}
-\item LSTM và Hybrid có ECE $<0{,}023$ ở mọi tuần, tức xác suất sát với tỷ lệ thực tế.
-\item DBN lệch nhiều ở đầu kỳ (ECE 0,038--0,062), nhưng hiệu chỉnh tốt nhất ở $T=16$--20.
-\end{itemize}
+\includegraphics[width=\textwidth, height=0.5\textheight, keepaspectratio]{figures/auc_ece_by_week.pdf}
+\vspace{2mm}
+\begin{tcbraster}[raster columns=2, raster equal height, raster column skip=5mm]
+\begin{pcard}{lightcyan}\cardtitle{LSTM và Hybrid}
+ECE $<0{,}023$ ở mọi tuần: xác suất sát với tỷ lệ thực tế.\end{pcard}
+\begin{pcard}{wintitle}\cardtitle{DBN}
+Lệch nhiều ở đầu kỳ (ECE 0,038--0,062), nhưng hiệu chỉnh tốt nhất ở $T=16$--20.\end{pcard}
+\end{tcbraster}
 \end{frame}
 
 \begin{frame}{Kiểm chứng giả thuyết}
-\centering
-\small
-\begin{tabular}{p{0.32\textwidth} p{0.2\textwidth} p{0.38\textwidth}}
-\toprule
-Câu hỏi / giả thuyết & Kết luận & Căn cứ \\
-\midrule
-RQ1: DBN chấp nhận được trên OULAD & Từ giữa kỳ & AUC-ROC 0,708 ($T{=}2$) đến 0,931 ($T{=}20$) \\
-RQ2: thay đổi theo $T$ & Khoảng cách thu hẹp & DBN kém LSTM 0,05 tại $T{=}4$--8, còn 0,015 tại $T{=}20$ \\
-H1: DBN $\ge$ LSTM khi $T\le2$ & \textcolor{red}{Không ủng hộ} & DBN thấp hơn 0,048 AUC-ROC, 5/5 fold \\
-H2: LSTM $>$ DBN khi $T\ge4$ & \textcolor{green!50!black}{Ủng hộ} & 5/5 fold ở mọi mốc tuần \\
-\quad lý do: học chuỗi & Rất yếu & LSTM chỉ hơn RF $<0{,}004$ AUC-ROC \\
-H3: DBN giải thích yếu tố & \textcolor{green!50!black}{Ủng hộ} (định tính) & $\Delta P$ theo từng sinh viên \\
-RQ3: kết hợp trong DSS & Theo vai trò & Hybrid ngang LSTM (trọng số DBN 0--0,3); DBN dùng để giải thích \\
-\bottomrule
+\decoburst
+\centering\footnotesize
+\renewcommand{\arraystretch}{1.25}
+\arrayrulecolor{rulegray}
+\begin{tabular}{p{0.27\textwidth} p{0.25\textwidth} p{0.38\textwidth}}
+\rowcolor{navy} \hd{Câu hỏi / giả thuyết} & \hd{Kết luận} & \hd{Căn cứ} \\
+\rw RQ1: DBN chấp nhận được trên OULAD & \chip{amber}{Từ giữa kỳ} & AUC-ROC 0,708 ($T{=}2$) đến 0,931 ($T{=}20$) \\ \hline
+\rw RQ2: thay đổi theo $T$ & \chip{amber}{Khoảng cách thu hẹp} & DBN kém LSTM 0,05 tại $T{=}4$--8, còn 0,015 tại $T{=}20$ \\ \hline
+\rw H1: DBN $\ge$ LSTM khi $T\le2$ & \chip{badred}{Không ủng hộ} & DBN thấp hơn 0,048 AUC-ROC, 5/5 fold, với cả 5 cách rời rạc hóa \\ \hline
+\rw H2: LSTM $>$ DBN khi $T\ge4$ & \chip{okgreen}{Ủng hộ} & 5/5 fold ở mọi mốc tuần \\ \hline
+\rw \quad lý do: học chuỗi & \chip{badred}{Rất yếu} & LSTM chỉ hơn RF $<0{,}004$ AUC-ROC \\ \hline
+\rw H3: DBN giải thích yếu tố & \chip{okgreen}{Ủng hộ} & Định tính: $\Delta P$ theo từng sinh viên \\ \hline
+\rw RQ3: kết hợp trong DSS & \chip{labelblue}{Theo vai trò} & Hybrid ngang LSTM (trọng số DBN 0--0,3); DBN dùng để giải thích \\ \hline
 \end{tabular}
 \end{frame}
 
-\begin{frame}{Độ nhạy của DBN theo cách rời rạc hóa}
-\centering
-\small
-\begin{tabular}{l cccc}
-\toprule
- & \multicolumn{4}{c}{AUC-ROC} \\
-\cmidrule(lr){2-5}
-Cấu hình & $T=2$ & $T=4$ & $T=8$ & $T=16$ \\
-\midrule
-Hiện tại (click 3 mức, điểm 40/55/70) & .708 & .760 & .818 & .907 \\
-Phân vị click tính theo fold & .708 & .760 & .818 & .907 \\
-Click 2 mức & .696 & .763 & \textbf{.833} & .908 \\
-Click 5 mức & .693 & .746 & .821 & .904 \\
-Điểm 2 ngưỡng (40/70) & \textbf{.717} & \textbf{.770} & .824 & .906 \\
-Điểm 5 ngưỡng & .686 & .746 & .824 & \textbf{.911} \\
-\midrule
-LSTM (tham chiếu) & .756 & .813 & .868 & .925 \\
-\bottomrule
-\end{tabular}
-
-\vspace{3mm}
-\raggedright
-\begin{itemize}
-\item Chia \textbf{chi tiết hơn} làm DBN \textbf{kém đi} ở đầu kỳ (bảng xác suất lớn, dữ liệu thưa).
-\item Không cấu hình nào tăng quá 0,015 AUC; vẫn thấp hơn LSTM khoảng 0,04 $\Rightarrow$ H1 bị bác bỏ \textbf{không phụ thuộc} cách rời rạc hóa.
-\end{itemize}
-\end{frame}
-
-\begin{frame}{Tổng quát theo thời gian và giải thích của DBN}
-\begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\textbf{Học 2013 $\rightarrow$ kiểm tra 2014} (AUC-ROC)\\[2mm]
-\small
+\begin{frame}{Tổng quát theo năm: học 2013 $\rightarrow$ kiểm tra 2014}
+\decostars
+\centering\small
+\renewcommand{\arraystretch}{1.3}
+\arrayrulecolor{rulegray}
 \begin{tabular}{c ccc}
-\toprule
-$T$ & DBN & LSTM & Hybrid \\
-\midrule
-2  & .707 & .751 & .753 \\
-8  & .842 & .842 & .847 \\
-16 & .904 & .917 & .919 \\
-20 & .921 & .941 & .942 \\
-\bottomrule
+\rowcolor{navy} \hd{$T$} & \hd{DBN} & \hd{LSTM} & \hd{Hybrid} \\
+\rw 2  & 0,707 & 0,751 & \best{0,753} \\ \hline
+\rw 8  & 0,842 & 0,842 & \best{0,847} \\ \hline
+\rw 16 & 0,904 & 0,917 & \best{0,919} \\ \hline
+\rw 20 & 0,921 & 0,941 & \best{0,942} \\ \hline
 \end{tabular}
+\par\vspace{1.5mm}
+{\scriptsize AUC-ROC; học 12.555 lượt năm 2013, kiểm tra 13.389 lượt năm 2014; đã bỏ môn CCC vì chỉ có ở năm 2014.}
+\vspace{4mm}
 
-\vspace{2mm}
+\begin{hlbox}
 LSTM giảm $<0{,}01$ so với 5-fold tại $T=2$ và $T\ge12$; thứ hạng giữa các mô hình gần như giữ nguyên.
+\end{hlbox}
+\end{frame}
+
+% ================= 4. Hệ thống DSS =================
+\section{Hệ thống DSS}
+\begin{frame}{Hệ hỗ trợ ra quyết định}
+\decobunting
+\begin{columns}[T]
+\begin{column}{0.56\textwidth}
+{\color{ink}\bfseries Dashboard Streamlit: 4 phân hệ}\par\smallskip
+\begin{tcbraster}[raster columns=2, raster equal height, raster column skip=3mm, raster row skip=3mm]
+\begin{pcard}{cardblue}\cardlabel{01}Tổng quan phân bố rủi ro theo môn\end{pcard}
+\begin{pcard}{cardyellow}\cardlabel{02}Danh sách sinh viên ưu tiên can thiệp\end{pcard}
+\begin{pcard}{cardgreen}\cardlabel{03}Chẩn đoán từng sinh viên: xu hướng rủi ro, $\Delta P$, khuyến nghị\end{pcard}
+\begin{pcard}{cardpink}\cardlabel{04}Kết quả thực nghiệm\end{pcard}
+\end{tcbraster}
 \end{column}
-\begin{column}{0.48\textwidth}
-\textbf{Ví dụ giải thích} (môn AAA, $T=8$, $P=0{,}909$, mức High; thực tế: Withdrawn)\\[2mm]
-\small
-\begin{tabular}{l r}
-\toprule
-Yếu tố & $\Delta P$ \\
-\midrule
-Không truy cập LMS tuần 5--8 & +16,3\% \\
-Môn AAA & $-6{,}9$\% \\
-Nhóm tuổi 35--55 & +0,6\% \\
-\bottomrule
-\end{tabular}
+\begin{column}{0.4\textwidth}
+{\color{ink}\bfseries API FastAPI}\par\smallskip
+\begin{tcolorbox}[enhanced, colback=white, colframe=white, boxrule=0pt, arc=2mm,
+  borderline west={1.2mm}{0mm}{labelblue}, left=4mm, fontupper=\ttfamily\footnotesize\color{ink}]
+/cohort/overview\\ /predict/dbn\\ /predict/lstm\\ /predict/hybrid
+\end{tcolorbox}
+\vspace{1mm}
+\begin{navybox}
+\textcolor{orangel}{\bfseries 3 mức rủi ro}\par\smallskip
+Low / Medium / High, ngưỡng hiệu chỉnh trên tập Validation theo từng tuần; cố vấn vẫn có thể tự chỉnh. Đóng gói bằng Docker Compose.
+\end{navybox}
 \end{column}
 \end{columns}
 \end{frame}
 
-\section{Hệ thống DSS}
-\begin{frame}{Hệ hỗ trợ ra quyết định}
-\begin{itemize}
-\item FastAPI: \texttt{/cohort/overview}, \texttt{/predict/dbn}, \texttt{/predict/lstm}, \texttt{/predict/hybrid}.
-\item Ba mức rủi ro \textbf{Low / Medium / High}, ngưỡng \textbf{hiệu chỉnh trên tập Validation} theo từng tuần; cố vấn vẫn có thể tự chỉnh.
-\item Dashboard Streamlit có 4 phân hệ:
-  \begin{enumerate}
-  \item Tổng quan phân bố rủi ro theo môn
-  \item Danh sách sinh viên ưu tiên can thiệp
-  \item Chẩn đoán từng sinh viên: xu hướng rủi ro, giải thích $\Delta P$, khuyến nghị
-  \item Kết quả thực nghiệm
-  \end{enumerate}
-\item Đóng gói bằng Docker Compose.
-\end{itemize}
+\begin{frame}{Ví dụ: chẩn đoán một sinh viên trên dashboard}
+{\small Môn AAA, $T=8$, $P_{\mathrm{DBN}}=0{,}909$, mức \textbf{High}; thực tế: Withdrawn.
+Yếu tố chính: không truy cập LMS tuần 5--8 (\textcolor{badred}{\textbf{$\Delta P=+16{,}3\%$}}).}
+\par\smallskip\centering
+\includegraphics[width=0.9\textwidth, height=0.6\textheight, keepaspectratio]{figures/dashboard_charts.png}
+\par\smallskip\raggedright
+\begin{hlbox}
+\textbf{Gợi ý của hệ thống:} sinh viên đã quá hạn 2 bài đánh giá; nên liên hệ trực tiếp để hỏi ý định tiếp tục môn học và hướng dẫn gia hạn nếu còn kịp.
+\end{hlbox}
 \end{frame}
 
 \begin{frame}{Hiệu chỉnh ngưỡng 3 mức rủi ro}
-\begin{itemize}
-\item \textbf{Ngưỡng Low}: nhóm Medium + High bắt được $\ge$ 90\% sinh viên At-risk.
-\item \textbf{Ngưỡng High}: $\ge$ 80\% sinh viên trong nhóm High là At-risk thật.
-\end{itemize}
-\centering
-\small
-\begin{tabular}{c l c c c c}
-\toprule
-$T$ & Ngưỡng & Low/High & Được cảnh báo & Đúng trong High & Medium \\
-\midrule
-2  & cố định    & 0,30/0,60 & 91,2\% & \textcolor{red}{76,6\%} & 48,4\% \\
-   & hiệu chỉnh & 0,31/0,65 & 90,6\% & 80,1\% & 53,3\% \\
-\midrule
-8  & cố định    & 0,30/0,60 & \textcolor{red}{86,6\%} & 89,0\% & 26,7\% \\
-   & hiệu chỉnh & 0,26/0,44 & 90,1\% & 79,4\% & 20,7\% \\
-\midrule
-16 & cố định    & 0,30/0,60 & \textcolor{red}{87,9\%} & 93,5\% & 16,2\% \\
-   & hiệu chỉnh & 0,26/0,31 & 90,2\% & 79,7\% & 4,9\% \\
-\bottomrule
-\end{tabular}
-
+\begin{tcbraster}[raster columns=2, raster equal height, raster column skip=5mm]
+\begin{pcard}{lightcyan}\textbf{\color{ink}Ngưỡng Low:} nhóm Medium + High bắt được $\ge$ 90\% sinh viên At-risk.\end{pcard}
+\begin{pcard}{cardpink}\textbf{\color{ink}Ngưỡng High:} $\ge$ 80\% sinh viên trong nhóm High là At-risk thật.\end{pcard}
+\end{tcbraster}
 \vspace{2mm}
-\raggedright
-\footnotesize Mô hình lai, tập Test, trung bình 5 fold. Cuối kỳ nhóm Medium gần như biến mất vì mô hình đã chắc chắn.
+\centering\footnotesize
+\renewcommand{\arraystretch}{1.2}
+\arrayrulecolor{rulegray}
+\begin{tabular}{c l c c c c}
+\rowcolor{navy} \hd{$T$} & \hd{Ngưỡng} & \hd{Low/High} & \hd{Được cảnh báo} & \hd{Đúng trong High} & \hd{Medium} \\
+\rw 2  & cố định    & 0,30/0,60 & 91,2\% & \textcolor{badred}{\textbf{76,6\%}} & 48,4\% \\
+\rw    & hiệu chỉnh & 0,31/0,65 & 90,6\% & 80,1\% & 53,3\% \\ \hline
+\rw 8  & cố định    & 0,30/0,60 & \textcolor{badred}{\textbf{86,6\%}} & 89,0\% & 26,7\% \\
+\rw    & hiệu chỉnh & 0,26/0,44 & 90,1\% & 79,4\% & 20,7\% \\ \hline
+\rw 16 & cố định    & 0,30/0,60 & \textcolor{badred}{\textbf{87,9\%}} & 93,5\% & 16,2\% \\
+\rw    & hiệu chỉnh & 0,26/0,31 & 90,2\% & 79,7\% & 4,9\% \\ \hline
+\end{tabular}
+\par\vspace{1.5mm}
+{\scriptsize Mô hình lai, tập Test, trung bình 5 fold. Cuối kỳ nhóm Medium gần như biến mất vì mô hình đã chắc chắn.}
 \end{frame}
 
 \begin{frame}{Demo}
+\decoburst
 \centering
-\Large Demo trực tiếp dashboard\\[4mm]
-\normalsize
-% Có thể thay bằng ảnh chụp: \includegraphics[width=0.9\textwidth]{figures/dashboard.png}
-\texttt{docker compose up} $\rightarrow$ \url{http://localhost:8501}
+\IfFileExists{figures/dashboard.png}{%
+  \includegraphics[width=0.92\textwidth, height=0.68\textheight, keepaspectratio]{figures/dashboard.png}}{%
+\begin{tikzpicture}[x=1mm, y=1mm]
+  \fill[navy, rounded corners=3mm] (0,0) rectangle (128,56);
+  \foreach \x/\c in {6/flagred, 11/flagyellow, 16/flaggreen} \fill[\c] (\x,51) circle (1.4);
+  \fill[white, opacity=0.12, rounded corners=1.5mm] (24,48.5) rectangle (104,53.5);
+  \node[text=white, font=\tiny] at (64,51) {http://localhost:8501};
+  \node[text=white, font=\bfseries\fontsize{20}{24}\selectfont] at (64,30) {Demo trực tiếp dashboard};
+  \node[text=orangel, font=\ttfamily\small] at (64,18) {docker compose up};
+\end{tikzpicture}}
 \end{frame}
 
+% ================= 5. Kết luận =================
 \section{Kết luận}
 \begin{frame}{Kết luận và hướng phát triển}
-\begin{itemize}
-\item LSTM: hiệu chỉnh tốt từ tuần 2, tổng quát được giữa các năm, nhưng \textbf{chỉ ngang} các mô hình đối chứng.
-\item Lý do chọn LSTM là \textbf{lợi ích vận hành}: một mô hình cho mọi tuần, có đường xu hướng rủi ro, xác suất đáng tin cậy.
-\item DBN: kém chính xác hơn nhưng \textbf{giải thích được} từng sinh viên.
-\item Tinh chỉnh LSTM (15 cấu hình, chọn trên Validation): AUC chỉ đổi $\le$ 0,0013, ECE kém đi $\Rightarrow$ giữ cấu hình ban đầu; giới hạn nằm ở \textbf{dữ liệu}, không ở mô hình.
-\item Hạn chế: chưa kiểm định thống kê chính thức; chưa đánh giá với cố vấn thực tế; nhóm High chưa giới hạn theo năng lực cố vấn.
-\item Hướng phát triển: cải tiến cấu trúc DBN (nới giới hạn số cha của nút đích, 2-TBN), nghiên cứu người dùng với cố vấn học tập.
+\decobunting
+\begin{tcbraster}[raster columns=2, raster equal height, raster column skip=6mm]
+\begin{blob}{cardblue!60}{Kết luận}
+\begin{itemize}\setlength{\itemsep}{1mm}
+\item LSTM hiệu chỉnh tốt từ tuần 2, tổng quát được giữa các năm, nhưng \textbf{chỉ ngang} các mô hình đối chứng.
+\item Chọn LSTM vì \textbf{lợi ích vận hành}: một mô hình cho mọi tuần, có xu hướng rủi ro, xác suất đáng tin cậy.
+\item DBN kém chính xác hơn nhưng \textbf{giải thích được} từng sinh viên.
+\item Tinh chỉnh LSTM (15 cấu hình): AUC chỉ đổi $\le$ 0,0013, nên giới hạn nằm ở \textbf{dữ liệu}.
 \end{itemize}
-\vfill
-\centering
-Mã nguồn: \url{https://github.com/LiQiye2507/IS254.R11}
+\end{blob}
+\begin{blob}{palecyan}{Hạn chế và hướng phát triển}
+\begin{itemize}\setlength{\itemsep}{1mm}
+\item Chưa kiểm định thống kê chính thức; chưa đánh giá với cố vấn thực tế.
+\item Nhóm High chưa giới hạn theo năng lực cố vấn.
+\item Cải tiến cấu trúc DBN: nới giới hạn số cha của nút đích, thử 2-TBN.
+\item Nghiên cứu người dùng với cố vấn học tập.
+\end{itemize}
+\end{blob}
+\end{tcbraster}
+\vspace{2mm}
+\centering\scriptsize Mã nguồn: \url{https://github.com/LiQiye2507/IS254.R11}
 \end{frame}
 
 \begin{frame}{Phân công thực hiện}
-\centering
-\begin{tabular}{p{0.2\textwidth} p{0.68\textwidth}}
-\toprule
-Thành viên & Phụ trách chính \\
-\midrule
-Bạch Hồ Bắc & Data pipeline và đặc trưng theo tuần; mô hình DBN; phần phương pháp luận trong báo cáo \\
-Đặng Công An & Mô hình LSTM và mô hình đối chứng; FastAPI, Docker, Dashboard \\
-Cả nhóm & Thiết kế thực nghiệm, benchmark và phân tích kết quả; báo cáo, slide, demo; review chéo mã nguồn \\
-\bottomrule
-\end{tabular}
+\decostars
+\vspace{3mm}
+\begin{tcbraster}[raster columns=3, raster equal height, raster column skip=4mm]
+\begin{bordercard}{labelblue}\cardlabel{THÀNH VIÊN}\cardtitle{Bạch Hồ Bắc}
+{\scriptsize 23520086}\par\smallskip
+Data pipeline và đặc trưng theo tuần; mô hình DBN; phần phương pháp luận trong báo cáo.\end{bordercard}
+\begin{bordercard}{sec4}\cardlabel{THÀNH VIÊN}\cardtitle{Đặng Công An}
+{\scriptsize 23520002}\par\smallskip
+Mô hình LSTM và mô hình đối chứng; FastAPI, Docker, Dashboard.\end{bordercard}
+\begin{bordercard}{cardgreen}\cardlabel{CẢ NHÓM}\cardtitle{Nhóm 8}
+{\scriptsize Bắc và An}\par\smallskip
+Thiết kế thực nghiệm, benchmark và phân tích kết quả; báo cáo, slide, demo; review chéo mã nguồn.\end{bordercard}
+\end{tcbraster}
 \end{frame}
 
-\begin{frame}
-\centering
-\Huge Cảm ơn thầy và các bạn đã lắng nghe!\\[6mm]
-\Large Hỏi \& Đáp
+% ================= Cảm ơn =================
+\begin{frame}[plain]
+\decobunting
+\begin{tikzpicture}[remember picture, overlay, x=1mm, y=1mm]
+  \coordinate (c) at (current page.center);
+  \fill[envteal, rounded corners=2mm] ($(c)+(-52,-34)$) rectangle ($(c)+(52,2)$);
+  \fill[white, rounded corners=2mm, draw=ink!15] ($(c)+(-44,-26)$) rectangle ($(c)+(44,32)$);
+  \fill[envteal!80!ink] ($(c)+(-52,-34)$) -- ($(c)+(0,-12)$) -- ($(c)+(52,-34)$) -- cycle;
+  \node[text width=80mm, align=center, text=thankpurple, font=\bfseries\fontsize{22}{27}\selectfont]
+    at ($(c)+(0,14)$) {Cảm ơn thầy và các bạn đã lắng nghe!};
+  \node[text=ink, font=\bfseries\large] at ($(c)+(0,-3)$) {Hỏi \& Đáp};
+  \draw[white, line width=1.4pt] ($(c)+(0,-22)$) .. controls +(-4,3) and +(-2,5) .. ($(c)+(0,-16.5)$)
+    .. controls +(2,5) and +(4,3) .. ($(c)+(0,-22)$);
+  \foreach \x/\y/\s in {-62/30/8, -70/18/5, 64/-30/7}
+    \node[star, star points=4, star point ratio=2.8, fill=starorange, minimum size=\s mm, inner sep=0pt]
+      at ($(c)+(\x,\y)$) {};
+\end{tikzpicture}
+\end{frame}
+
+% ================= Phụ lục =================
+\appendix
+\setcounter{section}{0} % ẩn huy hiệu phần ở trang phụ lục
+\begin{frame}{Phụ lục: Độ nhạy của DBN theo cách rời rạc hóa}
+\begin{columns}[T]
+\begin{column}{0.68\textwidth}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.25}
+\arrayrulecolor{rulegray}
+\begin{tabular}{l cccc}
+\rowcolor{navy} \hd{Cấu hình (AUC-ROC)} & \hd{$T=2$} & \hd{$T=4$} & \hd{$T=8$} & \hd{$T=16$} \\
+\rw Hiện tại (click 3 mức; 40/55/70) & 0,708 & 0,760 & 0,818 & 0,907 \\ \hline
+\rw Phân vị click tính theo fold & 0,708 & 0,760 & 0,818 & 0,907 \\ \hline
+\rw Click 2 mức & 0,696 & 0,763 & \best{0,833} & 0,908 \\ \hline
+\rw Click 5 mức & 0,693 & 0,746 & 0,821 & 0,904 \\ \hline
+\rw Điểm 2 ngưỡng (40/70) & \best{0,717} & \best{0,770} & 0,824 & 0,906 \\ \hline
+\rw Điểm 5 ngưỡng & 0,686 & 0,746 & 0,824 & \best{0,911} \\ \hline
+\rowcolor{hlbg} LSTM (tham chiếu) & 0,756 & 0,813 & 0,868 & 0,925 \\ \hline
+\end{tabular}
+\end{column}
+\begin{column}{0.30\textwidth}
+\begin{pcard}{cardyellow}\cardtitle{Chia chi tiết hơn}
+DBN \textbf{kém đi} ở đầu kỳ: bảng xác suất lớn, dữ liệu thưa.\end{pcard}
+\vspace{2mm}
+\begin{pcard}{cardgreen}\cardtitle{Kết luận}
+Không cấu hình nào tăng quá 0,015 AUC và vẫn thấp hơn LSTM khoảng 0,04, nên H1 bị bác bỏ \textbf{không phụ thuộc} cách rời rạc hóa.\end{pcard}
+\end{column}
+\end{columns}
 \end{frame}
 
 \end{document}

@@ -7,6 +7,10 @@
 | `slides_vi.tex` | Slide thuyết trình (Beamer, 16:9) |
 | `references.bib` | Tài liệu tham khảo dùng chung |
 | `figures/make_figures.py` | Vẽ lại hình từ `4.Model_training/results/benchmark_summary.csv` |
+| `figures/make_diagnosis_figure.py` | Vẽ hình chẩn đoán một sinh viên (`diagnosis_en`) cho bản tiếng Anh |
+| `figures/dashboard*.png` | Ảnh chụp Dashboard dùng trong bài báo và slide |
+| `paper_en.pdf`, `paper_vi.pdf` | Bản PDF đã biên dịch của hai bài báo |
+| `slides_vi.pptx` | Slide thuyết trình dạng PowerPoint |
 
 ## Biên dịch trên Overleaf
 

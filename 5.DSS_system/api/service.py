@@ -456,32 +456,32 @@ class DSSInferenceEngine:
 
         if missed > 0:
             recs.append(
-                f"🚨 CẢNH BÁO BỎ BÀI: Sinh viên đã quá hạn không nộp {missed} bài đánh giá tính đến Tuần {week_t}. "
-                "Cố vấn cần liên hệ trực tiếp (email/điện thoại) để kiểm tra ý định bỏ học (Withdrawn) và hướng dẫn gia hạn nếu còn kịp."
+                f"Bỏ nộp bài: sinh viên đã quá hạn {missed} bài đánh giá tính đến tuần {week_t}. "
+                "Nên liên hệ trực tiếp (email/điện thoại) để hỏi ý định tiếp tục môn học và hướng dẫn gia hạn nếu còn kịp."
             )
         if sub_cnt > 0 and w_score < 40.0:
             recs.append(
-                f"📉 HỖ TRỢ HỌC THUẬT KHẨN CẤP: Điểm trung bình tích lũy hiện chỉ đạt {w_score:.1f}/100 (dưới ngưỡng đạt 40 của OULAD). "
-                "Đề xuất xếp lịch phụ đạo 1-1 với trợ giảng (Tutor) trước kỳ kiểm tra TMA tiếp theo."
+                f"Điểm thấp: điểm trung bình tích lũy {w_score:.1f}/100, dưới ngưỡng đạt 40 của OULAD. "
+                "Nên xếp buổi hỗ trợ 1-1 với trợ giảng trước bài TMA tiếp theo."
             )
         elif sub_cnt > 0 and w_score < 55.0:
             recs.append(
-                f"⚠️ CỦNG CỐ KIẾN THỨC: Điểm tích lũy ở vùng sát ngưỡng ({w_score:.1f}/100). "
-                "Khuyến nghị cung cấp tài liệu ôn tập trọng tâm và bài tập tự luyện CMA."
+                f"Điểm sát ngưỡng: điểm tích lũy {w_score:.1f}/100. "
+                "Nên gửi tài liệu ôn tập trọng tâm và bài tự luyện CMA."
             )
         if late_cnt >= 2:
             recs.append(
-                f"⏰ QUẢN LÝ THỜI GIAN: Đã nộp trễ {late_cnt} bài kiểm tra. "
-                "Cần bật nhắc lịch sớm 72 giờ trước deadline cho sinh viên."
+                f"Nộp trễ: sinh viên đã nộp trễ {late_cnt} bài. "
+                "Nên nhắc hạn nộp trước 72 giờ."
             )
         if int(enr_row['num_of_prev_attempts']) >= 1 and week_t <= 6:
             recs.append(
-                f"🔄 LƯU Ý HỌC LẠI: Sinh viên từng học lại môn này ({int(enr_row['num_of_prev_attempts'])} lần). "
-                "Cần theo dõi sát tiến độ ngay từ 4 tuần đầu học kỳ."
+                f"Học lại: sinh viên đã học môn này {int(enr_row['num_of_prev_attempts'])} lần trước. "
+                "Nên theo dõi sát tiến độ trong 4 tuần đầu."
             )
         if not recs:
             if risk_level == "Low":
-                recs.append("✅ TIẾN ĐỘ TỐT: Sinh viên duy trì lịch nộp bài và điểm số ổn định. Tiếp tục theo dõi định kỳ.")
+                recs.append("Tiến độ tốt: sinh viên nộp bài đều và điểm ổn định. Tiếp tục theo dõi định kỳ.")
             else:
-                recs.append("ℹ️ THEO DÕI SỚM: Rủi ro đến từ yếu tố nền tảng đầu vào hoặc môn học có tỷ lệ trượt cao; nên gửi thông báo nhắc mốc bài kiểm tra đầu kỳ.")
+                recs.append("Theo dõi sớm: rủi ro chủ yếu đến từ yếu tố nền tảng hoặc môn học có tỷ lệ trượt cao. Nên nhắc sinh viên các mốc bài đánh giá đầu kỳ.")
         return recs

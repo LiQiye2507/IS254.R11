@@ -4,7 +4,7 @@ Giao diện Bảng điều khiển Hệ Hỗ trợ Ra quyết định (Streamlit
 Triển khai đầy đủ 3 phân hệ nghiệp vụ trong Mục 5.3 Đề cương (`DSS_plan.docx`) + Tab Benchmark:
 1. Tổng quan rủi ro học phần (Low / Medium / High theo môn học, học kỳ & tuần dự báo T).
 2. Danh sách cảnh báo sớm (Early-Warning Watchlist ưu tiên liên hệ cố vấn + xuất CSV).
-3. Phân tích cá nhân & Giải thích nhân quả (Đường cong xu hướng tuần từ LSTM + Giải thích Delta P từ DBN
+3. Chẩn đoán từng sinh viên (Đường cong xu hướng tuần từ LSTM + Giải thích Delta P từ DBN
    + Lịch sử bài đánh giá + Khuyến nghị can thiệp sư phạm tự động).
 4. Đối sánh hiệu năng thực nghiệm 5-Fold (DBN vs LSTM vs Baseline qua các tuần T).
 
@@ -14,6 +14,7 @@ và tự động chuyển sang chế độ Direct Engine nếu chưa bật serve
 
 import os
 import sys
+import textwrap
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -27,7 +28,6 @@ from service import DSSInferenceEngine
 
 st.set_page_config(
     page_title="DSS Cảnh Báo Sớm Học Tập (IS254.R11)",
-    page_icon="🎓",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -134,20 +134,20 @@ api_online = check_api_online()
 meta = fetch_meta(api_online)
 
 with st.sidebar:
-    st.markdown("## 🎓 Hệ DSS Cảnh Báo Sớm")
+    st.markdown("## DSS cảnh báo sớm")
     st.caption("Môn học: **IS254.R11** – Nhóm 8 (UIT)")
     if api_online:
-        st.success(f"🟢 Kết nối FastAPI (`{API_BASE_URL}`)")
+        st.success(f"Đã kết nối FastAPI (`{API_BASE_URL}`)")
     else:
-        st.info("🔵 Chế độ Direct Engine (Tự động nạp nội bộ)")
+        st.info("Chế độ Direct Engine (không có API, mô hình được nạp trực tiếp)")
     st.caption(
-        "ℹ️ Bản demo dùng mô hình học trên fold 1 nhưng chấm điểm toàn bộ sinh viên OULAD, "
+        "Bản demo dùng mô hình học trên fold 1 nhưng chấm điểm toàn bộ sinh viên OULAD, "
         "nên xác suất của sinh viên thuộc tập huấn luyện có thể lạc quan hơn thực tế. "
-        "Hiệu năng khách quan: xem tab 4 (kiểm định chéo 5-fold)."
+        "Hiệu năng khách quan: xem tab Kết quả thực nghiệm (kiểm định chéo 5-fold)."
     )
 
     st.divider()
-    st.markdown("### 1. Bộ lọc Học phần & Thời điểm")
+    st.markdown("### 1. Học phần và thời điểm")
 
     mod_options = ["ALL"] + sorted(list(meta["modules_presentations"].keys()))
     sel_module = st.selectbox("Chọn Môn học (Module):", mod_options, index=0)
@@ -168,14 +168,14 @@ with st.sidebar:
     )
 
     st.divider()
-    st.markdown("### 2. Tham số Mô hình & Ngưỡng Rủi ro")
+    st.markdown("### 2. Mô hình và ngưỡng rủi ro")
     model_choice = st.radio(
         "Cơ chế dự báo chính:",
         options=["hybrid", "lstm", "dbn"],
         format_func=lambda x: {
-            "hybrid": "⚡ Hybrid DSS (Khuyến nghị: LSTM + DBN)",
-            "lstm": "📈 Masked LSTM (Chuỗi thời gian)",
-            "dbn": "🕸️ 5-Tier DBN (Mạng xác suất Bayes)",
+            "hybrid": "Hybrid (LSTM + DBN, khuyến nghị)",
+            "lstm": "LSTM",
+            "dbn": "DBN 5 tầng",
         }[x],
         index=0,
     )
@@ -205,7 +205,7 @@ with st.sidebar:
 # ==============================================================================
 # HEADER & SỐ LIỆU KPI TỔNG QUAN
 # ==============================================================================
-st.title("🎓 Hệ Hỗ Trợ Ra Quyết Định Cảnh Báo Sớm Nguy Cơ Học Tập")
+st.title("Hệ hỗ trợ ra quyết định cảnh báo sớm sinh viên có nguy cơ")
 
 cohort_data = fetch_cohort(
     use_api=api_online,
@@ -231,30 +231,30 @@ n_med = tiers.get("Medium", 0)
 n_low = tiers.get("Low", 0)
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("👥 Tổng lượt Sinh viên", f"{total_stu:,}")
+k1.metric("Tổng lượt đăng ký", f"{total_stu:,}")
 k2.metric(
-    "🔴 Nguy cơ Cao (High Risk)",
+    "High",
     f"{n_high:,}",
-    delta=f"{(n_high / max(total_stu, 1)) * 100:.1f}% cần can thiệp ngay",
+    delta=f"{(n_high / max(total_stu, 1)) * 100:.1f}% cần liên hệ",
     delta_color="inverse",
 )
 k3.metric(
-    "🟠 Nguy cơ Trung bình (Medium)",
+    "Medium",
     f"{n_med:,}",
     delta=f"{(n_med / max(total_stu, 1)) * 100:.1f}% cần theo dõi",
     delta_color="off",
 )
 k4.metric(
-    "🟢 An toàn (Low Risk)",
+    "Low",
     f"{n_low:,}",
     delta=f"{(n_low / max(total_stu, 1)) * 100:.1f}% ổn định",
 )
 
 tab1, tab2, tab3, tab4 = st.tabs([
-    "📊 1. Tổng quan Rủi ro Học phần",
-    "🚨 2. Danh sách Cảnh báo Sớm (Watchlist)",
-    "🔍 3. Chẩn đoán & Giải thích Nhân quả Cá nhân",
-    "📈 4. Thực nghiệm Mô hình (5-Fold Benchmark)",
+    "Tổng quan",
+    "Danh sách cảnh báo",
+    "Chẩn đoán sinh viên",
+    "Kết quả thực nghiệm",
 ])
 
 
@@ -265,7 +265,7 @@ with tab1:
     c_left, c_right = st.columns([1, 1.45])
 
     with c_left:
-        st.subheader(f"Tỷ trọng Phân tầng Rủi ro tại Tuần T = {sel_week}")
+        st.subheader(f"Tỷ lệ các mức rủi ro tại tuần {sel_week}")
         fig_pie, ax_pie = plt.subplots(figsize=(5.2, 4.2))
         vals = [n_low, n_med, n_high]
         lbls = [f"Low (<{low_th:.2f})", f"Medium ({low_th:.2f}-{high_th:.2f})", f"High (≥{high_th:.2f})"]
@@ -283,7 +283,7 @@ with tab1:
         plt.close(fig_pie)
 
     with c_right:
-        st.subheader("Phân bố Mức độ Rủi ro theo Môn học (Module)")
+        st.subheader("Mức rủi ro theo môn học")
         mod_df = pd.DataFrame(cohort_data["by_module"])
         if not mod_df.empty:
             fig_bar, ax_bar = plt.subplots(figsize=(7.2, 4.2))
@@ -310,14 +310,14 @@ with tab1:
 # TAB 2: EARLY-WARNING WATCHLIST
 # ==============================================================================
 with tab2:
-    st.subheader(f"🚨 Danh sách Sinh viên Ưu tiên Can thiệp Sớm (Tuần T = {sel_week})")
+    st.subheader(f"Sinh viên cần ưu tiên liên hệ (tuần {sel_week})")
     watch_df = pd.DataFrame(cohort_data["watchlist"])
 
     f_col1, f_col2 = st.columns([1, 2])
     with f_col1:
-        only_high = st.checkbox("Chỉ hiển thị mức High Risk", value=False)
+        only_high = st.checkbox("Chỉ hiện mức High", value=False)
     with f_col2:
-        filter_missed = st.checkbox("Chỉ lọc sinh viên đã BỎ NỘP bài quá hạn (missed_count > 0)", value=False)
+        filter_missed = st.checkbox("Chỉ sinh viên có bài quá hạn chưa nộp", value=False)
 
     if not watch_df.empty:
         view_df = watch_df.copy()
@@ -349,7 +349,7 @@ with tab2:
 
         csv_bytes = view_df.to_csv(index=False).encode("utf-8-sig")
         st.download_button(
-            label="📥 Xuất danh sách Cảnh báo Sớm (CSV) cho Cố vấn Học tập",
+            label="Tải danh sách (CSV)",
             data=csv_bytes,
             file_name=f"DSS_Watchlist_Week{sel_week}_{sel_module}_{sel_pres}.csv",
             mime="text/csv",
@@ -362,7 +362,7 @@ with tab2:
 # TAB 3: INDIVIDUAL STUDENT DIAGNOSIS (LSTM TREND + DBN CAUSAL EXPLANATION)
 # ==============================================================================
 with tab3:
-    st.subheader("🔍 Hồ sơ Chẩn đoán Sâu & Giải thích Nhân quả cho Từng Sinh viên")
+    st.subheader("Chẩn đoán từng sinh viên")
     if not watch_df.empty:
         options_records = watch_df.head(150).to_dict(orient="records")
         selected_rec = st.selectbox(
@@ -388,21 +388,21 @@ with tab3:
         d_low, d_high = detail["low_threshold"], detail["high_threshold"]
 
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric("🎯 Xác suất Rủi ro Hybrid DSS", f"{detail['prob_hybrid']*100:.1f}%", detail["risk_level"])
-        m2.metric("📈 Dự báo Chuỗi LSTM", f"{detail['prob_lstm']*100:.1f}%")
-        m3.metric("🕸️ Dự báo Mạng Bayes DBN", f"{detail['prob_dbn']*100:.1f}%")
+        m1.metric("Xác suất rủi ro (Hybrid)", f"{detail['prob_hybrid']*100:.1f}%", detail["risk_level"])
+        m2.metric("LSTM", f"{detail['prob_lstm']*100:.1f}%")
+        m3.metric("DBN", f"{detail['prob_dbn']*100:.1f}%")
         m4.metric(
-            "📚 Điểm tích lũy đến Tuần T",
+            "Điểm tích lũy đến tuần T",
             f"{detail['student_profile']['weighted_score_by_T']}/100",
             f"Bỏ quá hạn: {detail['student_profile']['missed_by_T']} bài",
             delta_color="inverse" if detail['student_profile']['missed_by_T'] > 0 else "normal",
         )
 
-        st.markdown("#### 💡 Khuyến nghị Can thiệp Sư phạm cho Cố vấn Học tập")
+        st.markdown("#### Khuyến nghị cho cố vấn")
         for rec_text in detail["advisor_recommendations"]:
-            if "🚨" in rec_text or "📉" in rec_text:
+            if rec_text.startswith(("Bỏ nộp bài", "Điểm thấp")):
                 st.error(rec_text)
-            elif "⚠️" in rec_text or "⏰" in rec_text or "🔄" in rec_text:
+            elif rec_text.startswith(("Điểm sát ngưỡng", "Nộp trễ", "Học lại")):
                 st.warning(rec_text)
             else:
                 st.success(rec_text)
@@ -410,53 +410,54 @@ with tab3:
         ch_col1, ch_col2 = st.columns(2)
 
         with ch_col1:
-            st.markdown(f"#### 📈 Quỹ đạo Xác suất Rủi ro Tuần 1 → {sel_week} (Masked LSTM)")
+            st.markdown(f"#### Xác suất rủi ro theo tuần (LSTM, tuần 1–{sel_week})")
             trend_df = pd.DataFrame(detail["weekly_trend"])
             fig_tr, ax_tr = plt.subplots(figsize=(6.4, 4.0))
             ax_tr.plot(
                 trend_df["week"], trend_df["prob_at_risk"] * 100,
-                marker="o", linewidth=2.3, color="#2980b9", label="LSTM P(At-risk) %"
+                marker="o", linewidth=2.3, color="#2980b9", label="P(at-risk)"
             )
-            ax_tr.axhline(d_high * 100, color="#e74c3c", linestyle="--", linewidth=1.2, label=f"Ngưỡng High tuần {sel_week} ({d_high*100:.0f}%)")
-            ax_tr.axhline(d_low * 100, color="#27ae60", linestyle=":", linewidth=1.2, label=f"Ngưỡng Low tuần {sel_week} ({d_low*100:.0f}%)")
+            ax_tr.axhline(d_high * 100, color="#e74c3c", linestyle="--", linewidth=1.2, label=f"Ngưỡng High ({d_high*100:.0f}%)")
+            ax_tr.axhline(d_low * 100, color="#27ae60", linestyle=":", linewidth=1.2, label=f"Ngưỡng Low ({d_low*100:.0f}%)")
             ax_tr.set_xlim(1, max(sel_week, 2))
             ax_tr.set_ylim(0, 102)
-            ax_tr.set_xlabel("Tuần học (Week)")
-            ax_tr.set_ylabel("Xác suất Rủi ro (%)")
+            ax_tr.set_xlabel("Tuần")
+            ax_tr.set_ylabel("Xác suất rủi ro (%)")
             ax_tr.spines["top"].set_visible(False)
             ax_tr.spines["right"].set_visible(False)
             ax_tr.grid(True, linestyle=":", alpha=0.5)
-            ax_tr.legend(loc="best", fontsize=8.5)
+            ax_tr.legend(loc="best", fontsize=10)
             st.pyplot(fig_tr)
             plt.close(fig_tr)
 
         with ch_col2:
-            st.markdown(f"#### 🕸️ Giải thích Nhân quả các Yếu tố Ảnh hưởng (5-Tier DBN)")
+            st.markdown("#### Ảnh hưởng của từng yếu tố (ΔP, DBN)")
             exp_items = detail["dbn_explanations"]
             if exp_items:
-                labels_y = [f"{it['factor_label']} = {it['value']}" for it in exp_items][::-1]
+                labels_y = [textwrap.fill(f"{it['factor_label']} = {it['value']}", 26) for it in exp_items][::-1]
                 deltas_x = [it["delta_prob"] * 100 for it in exp_items][::-1]
                 bar_clrs = ["#e74c3c" if d > 0 else "#27ae60" for d in deltas_x]
 
                 fig_dbn, ax_dbn = plt.subplots(figsize=(6.4, 4.0))
                 bars = ax_dbn.barh(labels_y, deltas_x, color=bar_clrs, height=0.55)
                 ax_dbn.axvline(0, color="black", linewidth=1)
-                ax_dbn.set_xlabel("Độ dịch chuyển rủi ro ΔP (%) [Đỏ: Tăng rủi ro | Xanh: Giảm rủi ro]")
+                ax_dbn.set_xlabel("ΔP (điểm %): dương làm tăng rủi ro, âm làm giảm")
                 lim_min = min(min(deltas_x), 0) - 10
                 lim_max = max(max(deltas_x), 0) + 12
                 ax_dbn.set_xlim(lim_min, lim_max)
                 ax_dbn.spines["top"].set_visible(False)
                 ax_dbn.spines["right"].set_visible(False)
+                ax_dbn.tick_params(labelsize=11)
                 for b, d in zip(bars, deltas_x):
                     off = 0.8 if d >= 0 else -0.8
                     ha = "left" if d >= 0 else "right"
-                    ax_dbn.text(d + off, b.get_y() + b.get_height() / 2, f"{d:+.1f}%", va="center", ha=ha, fontsize=8.5, fontweight="bold")
+                    ax_dbn.text(d + off, b.get_y() + b.get_height() / 2, f"{d:+.1f}%", va="center", ha=ha, fontsize=11, fontweight="bold")
                 st.pyplot(fig_dbn)
                 plt.close(fig_dbn)
 
         p_col1, p_col2 = st.columns([1, 1.6])
         with p_col1:
-            st.markdown("#### 👤 Hồ sơ Nhân khẩu & Nền tảng")
+            st.markdown("#### Thông tin sinh viên")
             prof = detail["student_profile"]
             prof_table = pd.DataFrame([
                 ("Giới tính", prof["gender"]),
@@ -471,7 +472,7 @@ with tab3:
             st.dataframe(prof_table, use_container_width=True, hide_index=True)
 
         with p_col2:
-            st.markdown(f"#### 📝 Tiến độ Bài đánh giá của Môn học tính đến Tuần T = {sel_week}")
+            st.markdown(f"#### Bài đánh giá tính đến tuần {sel_week}")
             tl_df = pd.DataFrame(detail["assessments_timeline"]).rename(columns={
                 "id_assessment": "Mã bài thi",
                 "assessment_type": "Loại bài",
@@ -488,7 +489,7 @@ with tab3:
 # TAB 4: 5-FOLD MODEL BENCHMARK VIEWER
 # ==============================================================================
 with tab4:
-    st.subheader("📈 Kết quả Thực nghiệm Kiểm định chéo 5-Fold (StratifiedGroupKFold theo Sinh viên)")
+    st.subheader("Kiểm định chéo 5-fold (chia theo sinh viên)")
     sum_csv_path = os.path.join(PROJECT_ROOT, "4.Model_training", "results", "benchmark_summary.csv")
     if os.path.exists(sum_csv_path):
         bm_df = pd.read_csv(sum_csv_path)
@@ -504,7 +505,7 @@ with tab4:
             ]:
                 s = bm_df[bm_df["model"] == m_code].sort_values("week")
                 ax_auc.plot(s["week"], s["auc_roc_mean"], marker="o", linewidth=2, color=clr, label=lbl)
-            ax_auc.set_title("Đường cong AUC-ROC theo Tuần dự báo T", fontweight="bold")
+            ax_auc.set_title("AUC-ROC theo tuần")
             ax_auc.set_xlabel("Tuần T")
             ax_auc.set_ylabel("AUC-ROC")
             ax_auc.set_xticks([2, 4, 8, 12, 16, 20])
@@ -524,7 +525,7 @@ with tab4:
             ]:
                 s = bm_df[bm_df["model"] == m_code].sort_values("week")
                 ax_f1.plot(s["week"], s["f1_mean"], marker="s", linewidth=2, color=clr, label=lbl)
-            ax_f1.set_title("Đường cong F1-Score theo Tuần dự báo T", fontweight="bold")
+            ax_f1.set_title("F1 theo tuần")
             ax_f1.set_xlabel("Tuần T")
             ax_f1.set_ylabel("F1-Score")
             ax_f1.set_xticks([2, 4, 8, 12, 16, 20])
@@ -533,7 +534,7 @@ with tab4:
             st.pyplot(fig_f1)
             plt.close(fig_f1)
 
-        st.markdown("#### Bảng tổng hợp số liệu Benchmark trên 6 mốc tuần")
+        st.markdown("#### Số liệu tại 6 tuần mốc")
         pretty_bm = pd.DataFrame({
             "Tuần (T)": bm_df["week"],
             "Mô hình": bm_df["model"],

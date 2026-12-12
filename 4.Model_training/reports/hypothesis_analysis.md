@@ -123,7 +123,7 @@ DBN trả về độ đóng góp ΔP của từng yếu tố cho từng sinh vi�
 | :-- | :-- | :-: |
 | `click_S3` | `C0_None` (không truy cập LMS tuần 5–8) | +16.3% |
 | `code_module` | `AAA` | −6.9% |
-| `age_band` | `35-55` | +0.6% |
+| `age_band` | `35-55` | +0.5% |
 | `highest_education` | `A Level or Equivalent` | +0.4% |
 | `imd_group` | `High_60_100` | +0.2% |
 
