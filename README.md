@@ -87,8 +87,8 @@ IS254.R11/
 │
 ├── 6.Report/                         # Báo cáo dạng bài báo IEEE (tiếng Anh, tiếng Việt) & slide (LaTeX/Overleaf)
 │
-├── docs/                             # Kế hoạch đồ án (DSS_plan.docx)
-├── tests/test_leakage.py             # Kiểm thử chống rò rỉ thông tin tương lai (pytest)
+├── docs/                             # Kế hoạch đồ án (DSS_plan.docx) & tài liệu giải thích từng giai đoạn (Giai_thich/)
+├── tests/                            # pytest: chống rò rỉ thông tin tương lai, ngưỡng 3 mức rủi ro
 ├── Dockerfile                        # Đóng gói container dịch vụ DSS
 ├── docker-compose.yml                # Khởi chạy đồng thời FastAPI (8000) & Streamlit (8501)
 ├── requirements.txt                  # Danh sách thư viện Python
