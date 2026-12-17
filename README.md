@@ -4,8 +4,8 @@
 > **Trường:** Trường Đại học Công nghệ Thông tin – ĐHQG-HCM (UIT)  
 > **Giảng viên hướng dẫn:** Thầy Nguyễn Hồ Duy Trí  
 > **Nhóm thực hiện (Nhóm 8):**  
+> - **Đặng Công An** – MSSV: `23520002` *(Nhóm trưởng)*  
 > - **Bạch Hồ Bắc** – MSSV: `23520086`  
-> - **Đặng Công An** – MSSV: `23520002`  
 
 ---
 

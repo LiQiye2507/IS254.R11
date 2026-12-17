@@ -1,0 +1,20 @@
+THÔNG TIN NHÓM BÁO CÁO ĐỒ ÁN MÔN HỌC
+========================================================================
+Trường   : Trường Đại học Công nghệ Thông tin – ĐHQG-HCM (UIT)
+Khoa     : Khoa Hệ thống Thông tin
+Môn học  : IS254.R11 – Hệ thống Hỗ trợ Ra quyết định (Decision Support Systems)
+GVHD     : Thầy Nguyễn Hồ Duy Trí
+Nhóm     : Nhóm 08
+
+Tên đề tài đăng ký:
+  Transforming Student Data Into Timely Interventions: A Dynamic Bayesian Network Decision Support System
+
+Tiêu đề báo cáo khoa học:
+  Early Warning of At-Risk Students with a Dynamic Bayesian Network and a Masked LSTM: A Decision Support System on OULAD
+
+DANH SÁCH THÀNH VIÊN NHÓM 08
+------------------------------------------------------------------------
+1. Đặng Công An  | MSSV: 23520002 | Email: 23520002@gm.uit.edu.vn | Vai trò: Nhóm trưởng
+2. Bạch Hồ Bắc  | MSSV: 23520086 | Email: 23520086@gm.uit.edu.vn | Vai trò: Thành viên
+
+Mã nguồn GitHub: https://github.com/LiQiye2507/IS254.R11

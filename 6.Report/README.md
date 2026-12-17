@@ -11,6 +11,7 @@
 | `figures/dashboard*.png` | Ảnh chụp Dashboard dùng trong bài báo và slide |
 | `paper_en.pdf`, `paper_vi.pdf` | Bản PDF đã biên dịch của hai bài báo |
 | `slides_vi.pptx` | Slide thuyết trình dạng PowerPoint |
+| `submission/` | Thành phần bổ sung nộp đồ án: `group_08_members.txt`, `Topic_Summary_EN.docx/.pdf` (≤ 1 trang A4, 13pt), `INSTALL_GUIDE.md`, `paper_en_latex_source.zip` |
 
 ## Biên dịch trên Overleaf
 
