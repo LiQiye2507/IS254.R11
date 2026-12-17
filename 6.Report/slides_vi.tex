@@ -195,8 +195,8 @@
       1/sec1/Mở đầu/{Bài toán\\câu hỏi nghiên cứu\\giả thuyết},
       2/sec2/{Dữ liệu và\\phương pháp}/{OULAD, kiến trúc\\DBN 5 tầng\\LSTM, cách đánh giá},
       3/sec3/Kết quả/{Kiểm định chéo\\kiểm chứng giả thuyết\\tổng quát 2013$\rightarrow$2014},
-      4/sec4/Hệ thống DSS/{Ba mức rủi ro\\dashboard\\demo},
-      5/sec5/Kết luận/{Kết luận\\hạn chế, hướng phát triển\\phân công}} {
+      4/sec4/Hệ thống DSS/{Dashboard\\chẩn đoán sinh viên\\3 mức rủi ro},
+      5/sec5/Kết luận/{Kết luận\\hạn chế\\hướng phát triển}} {
     \pgfmathsetmacro{\x}{(\i-1)*29}
     \node[anchor=north, fill=white, draw=ink, line width=1pt, rounded corners=3mm,
           text width=24mm, minimum height=30mm, align=center, inner sep=2mm] at (\x,-8)
@@ -488,20 +488,6 @@ Yếu tố chính: không truy cập LMS tuần 5--8 (\textcolor{badred}{\textbf
 {\scriptsize Mô hình lai, tập Test, trung bình 5 fold. Cuối kỳ nhóm Medium gần như biến mất vì mô hình đã chắc chắn.}
 \end{frame}
 
-\begin{frame}{Demo}
-\decoburst
-\centering
-\IfFileExists{figures/dashboard.png}{%
-  \includegraphics[width=0.92\textwidth, height=0.68\textheight, keepaspectratio]{figures/dashboard.png}}{%
-\begin{tikzpicture}[x=1mm, y=1mm]
-  \fill[navy, rounded corners=3mm] (0,0) rectangle (128,56);
-  \foreach \x/\c in {6/flagred, 11/flagyellow, 16/flaggreen} \fill[\c] (\x,51) circle (1.4);
-  \fill[white, opacity=0.12, rounded corners=1.5mm] (24,48.5) rectangle (104,53.5);
-  \node[text=white, font=\tiny] at (64,51) {http://localhost:8501};
-  \node[text=white, font=\bfseries\fontsize{20}{24}\selectfont] at (64,30) {Demo trực tiếp dashboard};
-  \node[text=orangel, font=\ttfamily\small] at (64,18) {docker compose up};
-\end{tikzpicture}}
-\end{frame}
 
 % ================= 5. Kết luận =================
 \section{Kết luận}
@@ -529,21 +515,6 @@ Yếu tố chính: không truy cập LMS tuần 5--8 (\textcolor{badred}{\textbf
 \centering\scriptsize Mã nguồn: \url{https://github.com/LiQiye2507/IS254.R11}
 \end{frame}
 
-\begin{frame}{Phân công thực hiện}
-\decostars
-\vspace{3mm}
-\begin{tcbraster}[raster columns=3, raster equal height, raster column skip=4mm]
-\begin{bordercard}{labelblue}\cardlabel{NHÓM TRƯỞNG}\cardtitle{Đặng Công An}
-{\scriptsize 23520002}\par\smallskip
-Mô hình LSTM và mô hình đối chứng; FastAPI, Docker, Dashboard.\end{bordercard}
-\begin{bordercard}{sec4}\cardlabel{THÀNH VIÊN}\cardtitle{Bạch Hồ Bắc}
-{\scriptsize 23520086}\par\smallskip
-Data pipeline và đặc trưng theo tuần; mô hình DBN; phần phương pháp luận trong báo cáo.\end{bordercard}
-\begin{bordercard}{cardgreen}\cardlabel{CẢ NHÓM}\cardtitle{Nhóm 8}
-{\scriptsize An và Bắc}\par\smallskip
-Thiết kế thực nghiệm, benchmark và phân tích kết quả; báo cáo, slide, demo; review chéo mã nguồn.\end{bordercard}
-\end{tcbraster}
-\end{frame}
 
 % ================= Cảm ơn =================
 \begin{frame}[plain]
